@@ -1,0 +1,114 @@
+# PLAN.md — Ticket Desk Agent
+
+Milestones M0–M4 with checklists. Order reflects decisions made with Doruk: pull the two riskiest
+seams earlier — a **thin vertical MCP slice** and the **approval-token flow** — and demote n8n from
+orchestrator to showcase over a Python orchestrator.
+
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done. "D" = Doruk writes (Claude writes tests first
+and reviews). "C" = Claude writes.
+
+---
+
+## M0 — Repo + CLAUDE.md
+
+Goal: a clonable skeleton with tooling and green CI.
+
+- [ ] (C) Repo skeleton: `src/ticketdesk/{domain,api,mcp_server,intake,rules,db,metrics}/`,
+      `seed/ evals/ n8n/ docs/ tests/`.
+- [ ] (C) `pyproject.toml` (uv), ruff, mypy strict, pytest configured.
+- [ ] (C) `.env.example`, `.gitignore` (ignores `.env`, DB file, `evals/results/`).
+- [ ] (C) `Makefile`: `seed reset test eval mcp up`.
+- [ ] (C) `docker-compose.yml`: n8n + Mailpit (+ service placeholder).
+- [ ] (C) GitHub Actions: lint + types + tests. **No live LLM calls.**
+- [ ] (C) `CLAUDE.md`, `docs/PLAN.md`, `docs/PROGRESS.md`, MIT `LICENSE`, README stub.
+- [ ] Verify the "Courtside Hospitality" name does not collide with a real brand.
+
+**Checkpoint:** CI green; `make test` passes; `make seed`/`make reset` run without error (they
+create/reset an empty SQLite file — real seed data arrives in M1).
+
+---
+
+## M1 — Domain + MCP read tools
+
+Goal: Claude can answer staff questions through narrow, well-described read tools.
+
+- [ ] (C) SQLAlchemy 2 models for all tables (venues, events, inventory, accounts, employees,
+      requests, orders, compliance_rules, runs, audit_log).
+- [ ] (C) Seed generator (fixed seed): ~6 venues, ~40 events / 90 days, ~1,500 seats, ~30 accounts
+      (2–3 government), ~25 employees with managers. `reset` command.
+- [ ] (D) Inventory operations (hold/assign state machine) — **Claude specs interface + tests first.**
+- [ ] (C) Audit-log helper used by every mutation.
+- [ ] (C) **Thin vertical slice first:** one MCP read tool (`list_events`) over stdio, verified live
+      in Claude Desktop. De-risks the MCP plumbing before building the rest.
+- [ ] (C) Remaining read tools: `check_allocation`, `get_account`, `lookup_order`,
+      `list_pending_approvals`.
+- [ ] (C) `evals/mcp_questions.jsonl` drafted; Doruk reviews expected answers.
+
+**Checkpoint:** 10 staff questions answered correctly through the tools.
+
+---
+
+## M2 — Intake
+
+Goal: free text → validated structured request, measured.
+
+- [ ] (C) `TicketRequest` Pydantic v2 schema (event_query, resolved_event_id?, quantity,
+      account_name, resolved_account_id?, date_hint, business_reason, guest_names[], ambiguities[]).
+- [ ] (C) Extraction via Anthropic structured output; model/prompt-version from config.
+- [ ] (D) **Resolution logic** (fuzzy event/account match → fill IDs → record ambiguities) —
+      **Claude specs interface + tests first.** Mini-design: candidate generation → scoring →
+      ambiguity threshold.
+- [ ] (C) Validation + re-ask loop (max 2 retries; stronger model on 2nd failure).
+- [ ] (C) Run logging on every model call (tokens, cost, latency, outcome, human_fixed).
+- [ ] (C) Model fully mocked in tests; deterministic fixtures.
+- [ ] (C) Fix the **eval scoring rubric** in `evals/README` before labels: exact for IDs/quantity,
+      normalized for names, ambiguity-recall definition.
+- [ ] (C) Small trustworthy slice of `evals/requests.jsonl` first (clean, missing-qty, ambiguous
+      event, misspelled account, government, over-limit, same-day, two rejects), sized up later.
+
+**Checkpoint:** ≥90% field accuracy on the request set; every miss written up in `evals/NOTES.md`.
+
+---
+
+## M3 — Approval tokens + write tools + rules + orchestration
+
+Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the front of this milestone.
+
+- [ ] (C) `approvals` table (token, request_id, action, params, expires_at, used).
+- [ ] (D) `verify_approval_token(...)` in the domain layer — **Claude writes tests first**: valid
+      passes; expired fails; wrong request_id fails; action mismatch fails; already-used fails.
+- [ ] (C) Token minting: on human approve (approval page / Slack) and on `auto_approve`.
+- [ ] (C) MCP write tools `reserve_tickets`, `assign_guest` — require a valid token, else refuse with
+      a clear explanation. Every call → `audit_log`.
+- [ ] (D) **Rules engine** (`decision + reasons[]`) — **Claude writes unit tests per rule first.**
+- [ ] (C) FastAPI endpoints: `/intake`, `/rules`, `/allocate`, runs — thin adapters over domain.
+- [ ] (C) Python orchestrator (source of truth): trigger → intake → rules → branch
+      (auto-approve | manager approval) → allocate → notify (Mailpit) → close.
+- [ ] (C) Fallback approval page (minimal UI).
+- [ ] (C) n8n workflow calling the FastAPI endpoints; export `n8n/workflow.json` + setup steps.
+- [ ] (C) `evals/scenarios.yaml` (20 end-to-end, assert final DB state); Doruk reviews labels.
+
+**Checkpoint:** 20 end-to-end scenarios pass; **zero writes without approval** where required.
+
+---
+
+## M4 — Measure + show
+
+Goal: a stranger can clone, `make up`, and run the demo from the README.
+
+- [ ] (C) `metrics` CLI: requests processed, auto-approve rate, extraction accuracy (from evals),
+      human-fixed rate, cost/request, p50/p95 latency.
+- [ ] (C) README: architecture diagram, measured numbers, how to run, limitations, and a "where this
+      would connect" note (Salesforce / Concur / voice / real venues — not built).
+- [ ] (C) 60-second demo script.
+- [ ] (C) Size up the eval sets toward the full targets (30 requests / 10 questions / 20 scenarios).
+
+**Checkpoint:** stranger clone → `make up` → demo runs from the README.
+
+---
+
+## Deferred / out of scope
+
+Real payments, real venue integrations, real email (Mailpit only), full auth (simple acting-as
+identity only), a polished front end, MCP streamable-HTTP transport (post-M4), Salesforce/Concur/
+voice (README mention only).
