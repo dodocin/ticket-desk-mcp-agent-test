@@ -7,8 +7,9 @@ code, auto-approves low-risk requests and escalates the rest to a manager, alloc
 approval-gated tools, notifies the requester, and logs every run with cost, latency, and whether a
 human had to step in.
 
-> **Fictional.** The company ("Courtside Hospitality") is invented and all data is synthetic. This
-> is not any real company's system, and uses no real company's name, logo, or branding.
+> **Fictional.** The company ("Suiteside Hospitality") is an invented placeholder and all data is
+> synthetic. This is not any real company's system, and uses no real company's name, logo, or
+> branding.
 
 ## Status
 

@@ -21,7 +21,8 @@ Goal: a clonable skeleton with tooling and green CI.
 - [ ] (C) `docker-compose.yml`: n8n + Mailpit (+ service placeholder).
 - [ ] (C) GitHub Actions: lint + types + tests. **No live LLM calls.**
 - [ ] (C) `CLAUDE.md`, `docs/PLAN.md`, `docs/PROGRESS.md`, MIT `LICENSE`, README stub.
-- [ ] Verify the "Courtside Hospitality" name does not collide with a real brand.
+- [x] Company name: "Courtside Hospitality" collided with real businesses → renamed to the invented
+      placeholder **Suiteside Hospitality**.
 
 **Checkpoint:** CI green; `make test` passes; `make seed`/`make reset` run without error (they
 create/reset an empty SQLite file — real seed data arrives in M1).

@@ -1,7 +1,7 @@
 [project]
 name = "ticketdesk"
 version = "0.0.0"
-description = "Ticket Desk Agent — a trustworthy, measured AI triage demo for corporate client entertainment (fictional: Courtside Hospitality)."
+description = "Ticket Desk Agent — a trustworthy, measured AI triage demo for corporate client entertainment (fictional: Suiteside Hospitality)."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }

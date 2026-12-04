@@ -17,9 +17,10 @@ handed over so non-technical teams actually use them.*
 
 ## Hard rules (never break)
 
-- **The company is fictional.** Working name **Courtside Hospitality**. Verify it does not collide
-  with a real brand; rename if it does. All data is synthetic. Never use a real company's name,
-  logo, or branding, and never describe this as any real company's system.
+- **The company is fictional.** Name: **Suiteside Hospitality** — an invented, non-realistic
+  placeholder (the earlier "Courtside Hospitality" was dropped because it collides with real
+  businesses). All data is synthetic. Never use a real company's name, logo, or branding, and never
+  describe this as any real company's system.
 - **No secrets in code or commits.** Use `.env` (gitignored); commit `.env.example`. Never print or
   commit API keys.
 - **Rules in code, judgment in the model.** The LLM only extracts fields and flags ambiguity.
