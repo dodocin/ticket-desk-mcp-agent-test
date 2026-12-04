@@ -1,0 +1,215 @@
+# Architecture
+
+A living map of the Ticket Desk Agent. Diagrams are Mermaid (they render on GitHub). This grows as
+components land; **solid/✓ = built today, dashed/🚧 = planned.**
+
+Company is fictional (**Suiteside Hospitality**); all data synthetic.
+
+---
+
+## 1. System context — one domain layer, two front doors
+
+All business logic lives in pure-Python `domain/`. The FastAPI service and the MCP server are thin
+adapters over it, so nothing is duplicated between what n8n calls and what Claude calls.
+
+```mermaid
+flowchart LR
+    subgraph entry["Entry points"]
+        n8n["n8n workflow<br/>🚧 planned"]
+        claude["Claude via MCP<br/>(Inspector / Claude Code) ✓"]
+    end
+
+    api["FastAPI service<br/>/intake /rules /allocate<br/>🚧 planned"]
+    mcp["MCP server (stdio)<br/>list_events ✓<br/>+ 3 example prompts ✓"]
+    domain["domain/ — pure Python<br/>events, inventory ✓<br/>rules, resolution, approvals 🚧"]
+    db[("SQLite<br/>12 tables ✓ · seeded ✓")]
+
+    n8n --> api
+    claude --> mcp
+    api --> domain
+    mcp --> domain
+    domain --> db
+
+    classDef built fill:#dcfce7,stroke:#16a34a,color:#14532d;
+    classDef planned fill:#f1f5f9,stroke:#94a3b8,color:#475569,stroke-dasharray:5 3;
+    class claude,mcp,domain,db built;
+    class n8n,api planned;
+```
+
+---
+
+## 2. Request lifecycle — the pipeline
+
+How one request flows from free text to allocated seats. Rules are deterministic code; the model
+only extracts and flags. Writes require a single-use approval token.
+
+```mermaid
+flowchart TD
+    A["Employee request<br/>(email / form) 🚧"] --> B["intake: parse + resolve 🚧"]
+    B --> C{"rules: deterministic 🚧"}
+    C -->|auto_approve| D["mint approval token 🚧"]
+    C -->|needs_approval| E["manager approves<br/>(Slack / fallback page) 🚧"]
+    E --> D
+    C -->|reject| X["rejected 🚧"]
+    D --> F["reserve_tickets → hold_seats ✓(ops)"]
+    F --> G["assign_guest → assign_seats ✓(ops)"]
+    G --> H["notify requester (Mailpit) 🚧"]
+    H --> Z["closed 🚧"]
+
+    classDef built fill:#dcfce7,stroke:#16a34a,color:#14532d;
+    classDef planned fill:#f1f5f9,stroke:#94a3b8,color:#475569,stroke-dasharray:5 3;
+    class F,G built;
+    class A,B,C,D,E,X,H,Z planned;
+```
+
+> The seat-moving steps (`hold_seats` / `assign_seats`) already exist as domain ops; the write
+> **tools** that call them (and the token check that gates them) arrive in M3.
+
+---
+
+## 3. Seat state machine (built ✓)
+
+The core inventory logic — every transition is all-or-nothing (validate every seat first, then
+mutate), so a conflict never leaves a half-done hold.
+
+```mermaid
+stateDiagram-v2
+    [*] --> available
+    available --> held: hold_seats (set order_id)
+    held --> assigned: assign_seats
+    held --> available: release_seats (clear order_id)
+```
+
+---
+
+## 4. Data model (all 12 tables built ✓)
+
+```mermaid
+erDiagram
+    VENUES ||--o{ EVENTS : hosts
+    EVENTS ||--o{ INVENTORY : "has seats"
+    EVENTS ||--o{ ORDERS : "for"
+    EMPLOYEES ||--o{ EMPLOYEES : manages
+    EMPLOYEES ||--o{ ACCOUNTS : owns
+    EMPLOYEES ||--o{ REQUESTS : requests
+    REQUESTS ||--o{ ORDERS : produces
+    ACCOUNTS ||--o{ ORDERS : "billed to"
+    ORDERS ||--o{ ORDER_GUESTS : "seats guests"
+    ORDERS ||--o{ INVENTORY : "holds / assigns"
+    INVENTORY ||--o{ ORDER_GUESTS : "seat of"
+    REQUESTS ||--o{ APPROVALS : authorizes
+    REQUESTS ||--o{ RUNS : "logs"
+
+    VENUES {
+        string id PK
+        string name
+        string city
+        string timezone "IANA"
+    }
+    EVENTS {
+        string id PK
+        string venue_id FK
+        string name
+        datetime starts_at "UTC"
+        enum category
+    }
+    INVENTORY {
+        string id PK
+        string event_id FK
+        string order_id FK "null until held"
+        enum tier
+        int face_value "cents"
+        enum status "available/held/assigned"
+    }
+    ACCOUNTS {
+        string id PK
+        string owner_employee_id FK
+        string industry
+        bool is_government
+        int annual_gift_total "cents"
+    }
+    EMPLOYEES {
+        string id PK
+        string manager_id FK "self-ref, nullable"
+        string email
+        string team
+        int approval_limit "cents"
+    }
+    REQUESTS {
+        string id PK
+        string requester_id FK "nullable"
+        string raw_text
+        json parsed_json
+        enum status
+        datetime created_at
+    }
+    ORDERS {
+        string id PK
+        string request_id FK
+        string account_id FK
+        string event_id FK
+        enum approval_kind "auto/manager"
+        enum status
+    }
+    ORDER_GUESTS {
+        string id PK
+        string order_id FK
+        string seat_id FK "nullable"
+        string guest_name
+    }
+    COMPLIANCE_RULES {
+        string id PK
+        enum kind
+        json params_json
+    }
+    APPROVALS {
+        string id PK
+        string request_id FK
+        string token "opaque, unique"
+        enum action "reserve/assign"
+        datetime expires_at
+        bool used "single-use"
+    }
+    RUNS {
+        string id PK
+        string request_id FK "nullable"
+        enum step
+        float cost_usd
+        int latency_ms
+        bool human_fixed
+    }
+    AUDIT_LOG {
+        string id PK
+        datetime at
+        string actor
+        string action
+        json before_json
+        json after_json
+    }
+```
+
+> `COMPLIANCE_RULES` and `AUDIT_LOG` have no foreign keys — rules are looked up by `kind`, and the
+> audit log references entities by a free-text `entity` string so it can record anything.
+
+---
+
+## 5. Domain functions and the tools over them
+
+What exists today, and which MCP tool each backs.
+
+| module | function | what it does | status | exposed via |
+|---|---|---|---|---|
+| `domain/events` | `list_events(...)` | events by date/venue/category, with availability counts | ✓ | MCP `list_events` ✓ |
+| `domain/inventory` | `count_available` | count available seats for an event/tier | ✓ | (read tools) |
+| `domain/inventory` | `available_seats` | the available seats, ordered | ✓ | (read tools) |
+| `domain/inventory` | `find_block` | first N available seats, or none | ✓ | `check_allocation` 🚧 |
+| `domain/inventory` | `hold_seats` | available → held (+order), atomic | ✓ | `reserve_tickets` 🚧 |
+| `domain/inventory` | `assign_seats` | held → assigned, atomic | ✓ | `assign_guest` 🚧 |
+| `domain/inventory` | `release_seats` | held → available (clear order), atomic | ✓ | (cancel / expiry) 🚧 |
+| `domain/rules` | rules engine | deterministic decision + reasons | 🚧 | `POST /rules` 🚧 |
+| `domain` | resolution | fuzzy event/account match, ambiguities | 🚧 | intake 🚧 |
+| `domain` | `verify_approval_token` | single-use token check | 🚧 | write tools 🚧 |
+
+---
+
+*Last updated: M1, after the `list_events` vertical slice.*

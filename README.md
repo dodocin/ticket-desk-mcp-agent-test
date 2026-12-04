@@ -29,6 +29,10 @@ Business logic lives in a pure-Python `domain/` package; the FastAPI service and
 adapters over it. Compliance decisions are deterministic code; the model only extracts and flags
 ambiguity. Writes require a single-use, DB-backed approval token.
 
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full diagrams — system context, request
+lifecycle, seat state machine, data model (ERD), and the domain-function map (what's built vs
+planned).
+
 ## Quick start
 
 ```bash
