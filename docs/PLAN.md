@@ -37,10 +37,13 @@ Goal: Claude can answer staff questions through narrow, well-described read tool
       requests, orders, compliance_rules, runs, audit_log).
 - [ ] (C) Seed generator (fixed seed): ~6 venues, ~40 events / 90 days, ~1,500 seats, ~30 accounts
       (2–3 government), ~25 employees with managers. `reset` command.
-- [ ] (D) Inventory operations (hold/assign state machine) — **Claude specs interface + tests first.**
+- [x] (D) Inventory operations (hold/assign state machine) — Doruk's piece; Claude specced the
+      interface + tests, Doruk + Claude implemented. All-or-nothing transitions, 12 tests green.
 - [ ] (C) Audit-log helper used by every mutation.
 - [ ] (C) **Thin vertical slice first:** one MCP read tool (`list_events`) over stdio, verified live
-      in Claude Desktop. De-risks the MCP plumbing before building the rest.
+      in **MCP Inspector** (`npx @modelcontextprotocol/inspector`) — a no-LLM web UI to call tools
+      directly — then an optional "talk to it" check via Claude Code. (Claude Desktop not required.)
+      De-risks the MCP plumbing before building the rest.
 - [ ] (C) Remaining read tools: `check_allocation`, `get_account`, `lookup_order`,
       `list_pending_approvals`.
 - [ ] (C) `evals/mcp_questions.jsonl` drafted; Doruk reviews expected answers.
@@ -113,3 +116,10 @@ Goal: a stranger can clone, `make up`, and run the demo from the README.
 Real payments, real venue integrations, real email (Mailpit only), full auth (simple acting-as
 identity only), a polished front end, MCP streamable-HTTP transport (post-M4), Salesforce/Concur/
 voice (README mention only).
+
+### Known limitations to harden later
+
+- **Seat-hold concurrency.** The inventory ops are all-or-nothing within a single transaction, but
+  do not yet guard against two simultaneous requests racing for the same seat (no row-level locking
+  / retry). Fine for the demo (SQLite, single process); revisit with `SELECT ... FOR UPDATE` or
+  optimistic retry when moving toward Postgres/production. Note it in the README limitations (M4).
