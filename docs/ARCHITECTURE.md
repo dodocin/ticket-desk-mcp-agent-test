@@ -20,7 +20,7 @@ flowchart LR
     end
 
     api["FastAPI service<br/>/intake /rules /allocate<br/>🚧 planned"]
-    mcp["MCP server (stdio)<br/>list_events ✓<br/>+ 3 example prompts ✓"]
+    mcp["MCP server (stdio)<br/>5 read tools ✓<br/>+ 3 example prompts ✓"]
     domain["domain/ — pure Python<br/>events, inventory ✓<br/>rules, resolution, approvals 🚧"]
     db[("SQLite<br/>12 tables ✓ · seeded ✓")]
 
@@ -202,7 +202,11 @@ What exists today, and which MCP tool each backs.
 | `domain/events` | `list_events(...)` | events by date/venue/category, with availability counts | ✓ | MCP `list_events` ✓ |
 | `domain/inventory` | `count_available` | count available seats for an event/tier | ✓ | (read tools) |
 | `domain/inventory` | `available_seats` | the available seats, ordered | ✓ | (read tools) |
-| `domain/inventory` | `find_block` | first N available seats, or none | ✓ | `check_allocation` 🚧 |
+| `domain/inventory` | `find_block` | first N available seats, or none | ✓ | (`check_allocation`) |
+| `domain/allocation` | `check_allocation` | availability + dollar total for a block | ✓ | `check_allocation` ✓ |
+| `domain/accounts` | `get_account` | account summary by id / name | ✓ | `get_account` ✓ |
+| `domain/orders` | `lookup_order` | order status, seats, guests, approver | ✓ | `lookup_order` ✓ |
+| `domain/approvals` | `list_pending_approvals` | a manager's pending requests | ✓ | `list_pending_approvals` ✓ |
 | `domain/inventory` | `hold_seats` | available → held (+order), atomic | ✓ | `reserve_tickets` 🚧 |
 | `domain/inventory` | `assign_seats` | held → assigned, atomic | ✓ | `assign_guest` 🚧 |
 | `domain/inventory` | `release_seats` | held → available (clear order), atomic | ✓ | (cancel / expiry) 🚧 |
@@ -212,4 +216,4 @@ What exists today, and which MCP tool each backs.
 
 ---
 
-*Last updated: M1, after the `list_events` vertical slice.*
+*Last updated: M1, after all five read tools (events, allocation, accounts, orders, approvals).*

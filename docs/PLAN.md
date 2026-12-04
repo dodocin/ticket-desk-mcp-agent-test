@@ -44,11 +44,15 @@ Goal: Claude can answer staff questions through narrow, well-described read tool
       in **MCP Inspector** (`npx @modelcontextprotocol/inspector`) — a no-LLM web UI to call tools
       directly — then an optional "talk to it" check via Claude Code. (Claude Desktop not required.)
       De-risks the MCP plumbing before building the rest.
-- [ ] (C) Remaining read tools: `check_allocation`, `get_account`, `lookup_order`,
-      `list_pending_approvals`.
-- [ ] (C) `evals/mcp_questions.jsonl` drafted; Doruk reviews expected answers.
+- [x] (C) Remaining read tools: `check_allocation`, `get_account`, `lookup_order`,
+      `list_pending_approvals` — all built over domain queries, with `runs` telemetry. `list_events`
+      gained a `city` filter; `check_allocation` returns dollar totals. Sample orders/requests
+      seeded so the order/approval tools have data.
+- [x] (C) `evals/mcp_questions.jsonl` drafted — 10 questions across all 5 tools. **Doruk to review
+      expected answers** (labels are human-owned).
 
-**Checkpoint:** 10 staff questions answered correctly through the tools.
+**Checkpoint:** all 5 tools built and manually verified. The *measured* 10-question checkpoint (run
+through Claude, scored) lands with the eval runner — see M2 and `evals/README.md`.
 
 ---
 
