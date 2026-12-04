@@ -1,10 +1,12 @@
-"""`make mcp` -> run the MCP server over stdio. Tools land in M1."""
+"""`make mcp` -> run the Ticket Desk MCP server over stdio."""
 
 from __future__ import annotations
 
+from ticketdesk.mcp_server.server import server
+
 
 def main() -> None:
-    print("MCP server scaffold — read tools arrive in M1, write tools in M3.")
+    server.run(transport="stdio")
 
 
 if __name__ == "__main__":
