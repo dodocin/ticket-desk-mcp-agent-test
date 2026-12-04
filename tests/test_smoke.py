@@ -64,6 +64,9 @@ def test_seed_generator_counts(tmp_path: Path) -> None:
     assert counts["government_accounts"] == 3
     assert counts["employees"] == 25
     assert counts["compliance_rules"] == 5
+    assert counts["requests"] == 4
+    assert counts["orders"] == 2
+    assert counts["pending_approvals"] == 2
 
 
 def test_datetime_roundtrips_as_utc(tmp_path: Path) -> None:

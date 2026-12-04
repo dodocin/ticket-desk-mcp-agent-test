@@ -43,6 +43,7 @@ def test_fulfillable_returns_block(session: Session) -> None:
     assert result.available_total == 2
     assert [s.id for s in result.seats] == ["c1", "c2"]
     assert result.seats[0].face_value_cents == 150_000
+    assert result.block_total_cents == 300_000  # 2 courtside @ $1,500
 
 
 def test_not_enough_is_not_fulfillable(session: Session) -> None:

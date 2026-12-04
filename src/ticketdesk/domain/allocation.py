@@ -27,6 +27,7 @@ class AllocationResult:
     tier: str | None
     available_total: int
     fulfillable: bool
+    block_total_cents: int  # total face value of the offered block
     seats: list[SeatOffer]
 
 
@@ -46,6 +47,7 @@ def check_allocation(
         tier=tier.value if tier else None,
         available_total=available_total,
         fulfillable=bool(block),
+        block_total_cents=sum(s.face_value for s in block),
         seats=[
             SeatOffer(
                 id=s.id,

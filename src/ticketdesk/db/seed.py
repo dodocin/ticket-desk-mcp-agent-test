@@ -17,15 +17,23 @@ from sqlalchemy.orm import Session
 from ticketdesk.db.database import create_schema, db_path, session_factory
 from ticketdesk.db.models import (
     Account,
+    ApprovalKind,
     ComplianceRule,
     Employee,
     Event,
     EventCategory,
     Inventory,
+    Order,
+    OrderGuest,
+    OrderStatus,
+    Request,
+    RequestSource,
+    RequestStatus,
     RuleKind,
     SeatTier,
     Venue,
 )
+from ticketdesk.domain.inventory import assign_seats, find_block, hold_seats
 
 SEED = 42
 NUM_EVENTS = 40
@@ -204,6 +212,86 @@ def _events_and_inventory(rng: random.Random) -> tuple[list[Event], list[Invento
     return events, inventory
 
 
+def _email(session: Session, employee_id: str) -> str:
+    emp = session.get(Employee, employee_id)
+    return emp.email if emp else "unknown@suiteside.example"
+
+
+def _sample_activity(session: Session) -> dict[str, int]:
+    """A little in-flight and historical activity so the order/approval read tools have data.
+
+    Deterministic (fixed ids). Two requests awaiting approval, one reserved order, one fully
+    assigned order with guests. Uses the inventory ops to move the seats, exercising that code.
+    """
+    # Two requests awaiting a manager's approval (no order yet).
+    pending = [
+        ("req_0001", "emp_005", "acct_0001", "evt_0001", 4, "Need 4 for Acme's renewal dinner."),
+        ("req_0002", "emp_006", "acct_0002", "evt_0002", 2, "2 seats for the Globex QBR, please."),
+    ]
+    for rid, emp, acct, evt, qty, text in pending:
+        session.add(
+            Request(
+                id=rid, raw_text=text, source=RequestSource.email,
+                requester_email=_email(session, emp), requester_id=emp,
+                parsed_json={"quantity": qty, "account_id": acct, "resolved_event_id": evt},
+                status=RequestStatus.needs_approval,
+            )
+        )
+
+    # A reserved order (seats held, no guests assigned yet).
+    session.add(
+        Request(
+            id="req_0003", raw_text="4 lower-bowl for Initech client night.",
+            source=RequestSource.form, requester_email=_email(session, "emp_007"),
+            requester_id="emp_007",
+            parsed_json={"quantity": 4, "account_id": "acct_0003", "resolved_event_id": "evt_0003"},
+            status=RequestStatus.allocated,
+        )
+    )
+    session.add(
+        Order(
+            id="ord_0001", request_id="req_0003", account_id="acct_0003", event_id="evt_0003",
+            approval_kind=ApprovalKind.manager, approved_by="emp_004", status=OrderStatus.reserved,
+        )
+    )
+    session.flush()
+    reserved = find_block(session, "evt_0003", 4, SeatTier.lower_bowl)
+    hold_seats(session, [s.id for s in reserved], "ord_0001")
+
+    # A fully assigned order with guests.
+    session.add(
+        Request(
+            id="req_0004", raw_text="2 club seats for Contoso, auto-approved.",
+            source=RequestSource.email, requester_email=_email(session, "emp_008"),
+            requester_id="emp_008",
+            parsed_json={"quantity": 2, "account_id": "acct_0004", "resolved_event_id": "evt_0004"},
+            status=RequestStatus.closed,
+        )
+    )
+    session.add(
+        Order(
+            id="ord_0002", request_id="req_0004", account_id="acct_0004", event_id="evt_0004",
+            approval_kind=ApprovalKind.auto, approved_by=None, status=OrderStatus.assigned,
+        )
+    )
+    session.flush()
+    assigned = find_block(session, "evt_0004", 2, SeatTier.club)
+    seat_ids = [s.id for s in assigned]
+    hold_seats(session, seat_ids, "ord_0002")
+    assign_seats(session, seat_ids)
+    guest_names = ["Jordan Blake", "Taylor Reed"]
+    for i, (seat_id, guest) in enumerate(zip(seat_ids, guest_names, strict=True), start=1):
+        session.add(
+            OrderGuest(
+                id=f"og_{i:04d}", order_id="ord_0002", seat_id=seat_id,
+                guest_name=guest, guest_email=f"{guest.split()[0].lower()}@contoso.example",
+            )
+        )
+
+    session.commit()
+    return {"requests": 4, "orders": 2, "pending_approvals": 2}
+
+
 def generate(session: Session) -> dict[str, int]:
     """Populate an empty schema. Returns row counts for verification."""
     rng = random.Random(SEED)
@@ -227,6 +315,8 @@ def generate(session: Session) -> dict[str, int]:
     session.add_all(rules)
     session.commit()
 
+    activity = _sample_activity(session)
+
     return {
         "venues": len(venues),
         "events": len(events),
@@ -235,6 +325,7 @@ def generate(session: Session) -> dict[str, int]:
         "government_accounts": sum(1 for a in accounts if a.is_government),
         "employees": len(employees),
         "compliance_rules": len(rules),
+        **activity,
     }
 
 

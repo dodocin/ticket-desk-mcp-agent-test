@@ -17,8 +17,10 @@ from ticketdesk.db.database import db_path, session_factory
 from ticketdesk.db.models import EventCategory, SeatTier
 from ticketdesk.domain.accounts import get_account as domain_get_account
 from ticketdesk.domain.allocation import check_allocation as domain_check_allocation
+from ticketdesk.domain.approvals import list_pending_approvals as domain_list_pending_approvals
 from ticketdesk.domain.events import EventSummary
 from ticketdesk.domain.events import list_events as domain_list_events
+from ticketdesk.domain.orders import lookup_order as domain_lookup_order
 from ticketdesk.metrics.runlog import mcp_run
 
 server = MCPServer(
@@ -104,7 +106,11 @@ def check_allocation(
         seat_tier = SeatTier(tier) if tier else None
         with session_factory(db_path())() as session:
             result = domain_check_allocation(session, event_id, quantity, seat_tier)
-        return asdict(result)
+        data = asdict(result)
+        data["block_total_usd"] = round(result.block_total_cents / 100, 2)
+        for seat in data["seats"]:
+            seat["face_value_usd"] = round(seat["face_value_cents"] / 100, 2)
+        return data
 
 
 @server.tool()
@@ -126,6 +132,46 @@ def get_account(name_or_id: str) -> dict[str, Any]:
         data["found"] = True
         data["annual_gift_total_usd"] = round(summary.annual_gift_total_cents / 100, 2)
         return data
+
+
+@server.tool()
+def lookup_order(
+    order_id: str | None = None, account_name: str | None = None
+) -> list[dict[str, Any]]:
+    """Look up ticket orders and their status.
+
+    Args:
+        order_id: a specific order id, e.g. "ord_0001" (returns that one order).
+        account_name: a client account name or id (returns all of that account's orders).
+
+    Provide one of the two. Each order includes its status, event, account, approver, the seats,
+    and any assigned guests. Returns an empty list if nothing matches.
+    """
+    with mcp_run("lookup_order"):
+        with session_factory(db_path())() as session:
+            orders = domain_lookup_order(session, order_id=order_id, account_name=account_name)
+        return [asdict(o) for o in orders]
+
+
+@server.tool()
+def list_pending_approvals(manager_id: str) -> list[dict[str, Any]]:
+    """List requests awaiting a given manager's approval.
+
+    Args:
+        manager_id: the manager's employee id, e.g. "emp_002".
+
+    Returns the manager's direct reports' requests that are in needs_approval, with requester,
+    account, event, quantity, and the original request text.
+    """
+    with mcp_run("list_pending_approvals"):
+        with session_factory(db_path())() as session:
+            pending = domain_list_pending_approvals(session, manager_id)
+        result: list[dict[str, Any]] = []
+        for p in pending:
+            row = asdict(p)
+            row["created_at"] = p.created_at.isoformat()
+            result.append(row)
+        return result
 
 
 # --- Example prompts -----------------------------------------------------------------------------

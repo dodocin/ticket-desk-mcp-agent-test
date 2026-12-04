@@ -15,6 +15,8 @@ from ticketdesk.mcp_server.server import (
     check_allocation,
     get_account,
     list_events,
+    list_pending_approvals,
+    lookup_order,
     server,
 )
 
@@ -90,6 +92,29 @@ def test_check_allocation_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
     too_many = check_allocation("evt_0001", 999)
     assert too_many["fulfillable"] is False
+
+
+def test_lookup_order_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "mcp.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    _seed_to(path)
+
+    orders = lookup_order(order_id="ord_0002")
+    assert len(orders) == 1
+    assert orders[0]["status"] == "assigned"
+    assert len(orders[0]["guests"]) == 2
+
+    assert lookup_order(order_id="ord_9999") == []
+
+
+def test_list_pending_approvals_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "mcp.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    _seed_to(path)
+
+    pending = list_pending_approvals("emp_002")
+    assert [p["request_id"] for p in pending] == ["req_0001"]
+    assert isinstance(pending[0]["created_at"], str)  # serialized
 
 
 def test_tool_calls_are_logged_to_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
