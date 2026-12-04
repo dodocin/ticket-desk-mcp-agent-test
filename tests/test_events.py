@@ -76,6 +76,11 @@ def test_filter_by_venue_substring(session: Session) -> None:
     assert [e.id for e in events] == ["evt_b"]
 
 
+def test_filter_by_city(session: Session) -> None:
+    events = list_events(session, city="LA")
+    assert [e.id for e in events] == ["evt_a"]
+
+
 def test_filter_by_date_from(session: Session) -> None:
     events = list_events(session, date_from=datetime(2027, 1, 15, tzinfo=UTC))
     assert [e.id for e in events] == ["evt_b"]

@@ -6,10 +6,17 @@ import asyncio
 from pathlib import Path
 
 import pytest
+from sqlalchemy import func, select
 
 from ticketdesk.db.database import create_schema, session_factory
+from ticketdesk.db.models import Run, RunStep
 from ticketdesk.db.seed import generate
-from ticketdesk.mcp_server.server import list_events, server
+from ticketdesk.mcp_server.server import (
+    check_allocation,
+    get_account,
+    list_events,
+    server,
+)
 
 
 def _seed_to(path: Path) -> None:
@@ -56,3 +63,45 @@ def test_example_prompts_registered() -> None:
     prompts = asyncio.run(server.list_prompts())
     names = {p.name for p in prompts}
     assert {"upcoming_basketball", "events_at_venue", "premium_availability"} <= names
+
+
+def test_get_account_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "mcp.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    _seed_to(path)
+
+    acct = get_account("Acme")
+    assert acct["found"] is True
+    assert "annual_gift_total_usd" in acct
+
+    missing = get_account("No Such Client")
+    assert missing["found"] is False
+
+
+def test_check_allocation_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "mcp.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    _seed_to(path)
+
+    # Every seeded event has 38 fresh seats, so 4 courtside is fulfillable.
+    result = check_allocation("evt_0001", 4, tier="courtside")
+    assert result["fulfillable"] is True
+    assert len(result["seats"]) == 4
+
+    too_many = check_allocation("evt_0001", 999)
+    assert too_many["fulfillable"] is False
+
+
+def test_tool_calls_are_logged_to_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "mcp.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    _seed_to(path)
+
+    list_events()
+    get_account("Acme")
+
+    with session_factory(path)() as session:
+        count = session.scalar(
+            select(func.count()).select_from(Run).where(Run.step == RunStep.mcp_query)
+        )
+    assert count == 2

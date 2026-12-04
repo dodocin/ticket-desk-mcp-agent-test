@@ -36,12 +36,13 @@ def list_events(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     venue: str | None = None,
+    city: str | None = None,
     category: EventCategory | None = None,
 ) -> list[EventSummary]:
     """Return events matching the filters, ordered by start time, with availability counts.
 
-    ``date_from``/``date_to`` bound ``starts_at`` (tz-aware UTC). ``venue`` is a case-insensitive
-    substring match on the venue name. All filters are optional.
+    ``date_from``/``date_to`` bound ``starts_at`` (tz-aware UTC). ``venue`` and ``city`` are
+    case-insensitive substring matches on the venue name and its city. All filters are optional.
     """
     # Events + their venues in one query (contains_eager avoids an N+1 on venue access).
     stmt = select(Event).join(Event.venue).options(contains_eager(Event.venue))
@@ -51,6 +52,8 @@ def list_events(
         stmt = stmt.where(Event.starts_at <= date_to)
     if venue is not None:
         stmt = stmt.where(Venue.name.ilike(f"%{venue}%"))
+    if city is not None:
+        stmt = stmt.where(Venue.city.ilike(f"%{city}%"))
     if category is not None:
         stmt = stmt.where(Event.category == category)
     stmt = stmt.order_by(Event.starts_at)
