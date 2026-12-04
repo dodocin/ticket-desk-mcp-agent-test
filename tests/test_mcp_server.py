@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
 
 from ticketdesk.db.database import create_schema, session_factory
 from ticketdesk.db.seed import generate
-from ticketdesk.mcp_server.server import list_events
+from ticketdesk.mcp_server.server import list_events, server
 
 
 def _seed_to(path: Path) -> None:
@@ -49,3 +50,9 @@ def test_tool_rejects_unknown_category(tmp_path: Path, monkeypatch: pytest.Monke
 
     with pytest.raises(ValueError):
         list_events(category="quidditch")
+
+
+def test_example_prompts_registered() -> None:
+    prompts = asyncio.run(server.list_prompts())
+    names = {p.name for p in prompts}
+    assert {"upcoming_basketball", "events_at_venue", "premium_availability"} <= names

@@ -76,3 +76,27 @@ def list_events(
             category=cat,
         )
     return [_summary_to_dict(s) for s in summaries]
+
+
+# --- Example prompts -----------------------------------------------------------------------------
+# These are starter questions, not tools. They show up in a client's / Inspector's "Prompts" tab so
+# a user can see what this desk can answer. An LLM client turns the natural language into the right
+# tool call; phrasing uses relative dates so the examples never go stale.
+
+
+@server.prompt(title="Upcoming basketball")
+def upcoming_basketball() -> str:
+    """Example: find basketball games soon, with availability."""
+    return "What basketball games are coming up in the next two weeks, and how many seats are left?"
+
+
+@server.prompt(title="What's on at a venue")
+def events_at_venue() -> str:
+    """Example: list a specific venue's upcoming events."""
+    return "What events are scheduled at Harbor Arena, soonest first?"
+
+
+@server.prompt(title="Premium seats still open")
+def premium_availability() -> str:
+    """Example: find events that still have premium inventory."""
+    return "Which upcoming events still have courtside or suite seats available?"

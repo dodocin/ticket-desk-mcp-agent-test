@@ -96,6 +96,13 @@ Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the fron
 
 ---
 
+### Cross-cutting: system diagram (Doruk requested)
+
+- [ ] (C) A **living architecture diagram** — Mermaid in `docs/` (renders on GitHub), showing the
+      database tables, the domain functions and what they do, and the request flow. Grow it as
+      components land.
+- [ ] (C) A **polished/interactive version at M4** for the demo (HTML artifact).
+
 ## M4 — Measure + show
 
 Goal: a stranger can clone, `make up`, and run the demo from the README.
