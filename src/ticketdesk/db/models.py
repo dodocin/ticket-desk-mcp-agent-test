@@ -16,14 +16,39 @@ import enum
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey
+from sqlalchemy import JSON, DateTime, Dialect, ForeignKey
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
 
 
-def _utc_dt() -> DateTime:
-    """A timezone-aware datetime column type (stored as UTC)."""
-    return DateTime(timezone=True)
+class UtcDateTime(TypeDecorator[datetime]):
+    """A datetime column that is always UTC.
+
+    SQLite does not persist timezone info, so a plain ``DateTime(timezone=True)`` loses awareness
+    on round-trip. This type requires tz-aware values on write (normalized to UTC) and re-attaches
+    UTC on read, so every datetime coming out of the DB is an unambiguous UTC instant.
+    """
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("naive datetime passed to a UtcDateTime column; expected tz-aware")
+        return value.astimezone(UTC)
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC)
+
+
+def _utc_dt() -> UtcDateTime:
+    """A timezone-aware datetime column type (always stored and returned as UTC)."""
+    return UtcDateTime()
 
 
 def _utcnow() -> datetime:

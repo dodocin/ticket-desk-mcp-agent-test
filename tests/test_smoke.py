@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import inspect
 
 import ticketdesk
 from ticketdesk.config import load_config
-from ticketdesk.db.database import create_schema, drop_db, make_engine
+from ticketdesk.db.database import create_schema, drop_db, make_engine, session_factory
+from ticketdesk.db.models import Event, EventCategory, Venue
+from ticketdesk.db.seed import generate
 
 
 def test_package_version() -> None:
@@ -46,3 +50,40 @@ def test_schema_creates_all_tables(tmp_path: Path) -> None:
     assert expected <= tables
     drop_db(path)
     assert not path.exists()
+
+
+def test_seed_generator_counts(tmp_path: Path) -> None:
+    path = tmp_path / "seed.db"
+    create_schema(path)
+    with session_factory(path)() as session:
+        counts = generate(session)
+    assert counts["venues"] == 6
+    assert counts["events"] == 40
+    assert 1400 <= counts["inventory"] <= 1600
+    assert counts["accounts"] == 30
+    assert counts["government_accounts"] == 3
+    assert counts["employees"] == 25
+    assert counts["compliance_rules"] == 5
+
+
+def test_datetime_roundtrips_as_utc(tmp_path: Path) -> None:
+    """A tz-aware local time survives the SQLite round-trip as a correct UTC instant."""
+    path = tmp_path / "tz.db"
+    create_schema(path)
+    local = datetime(2027, 1, 10, 19, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
+    with session_factory(path)() as session:
+        session.add(Venue(id="ven_x", name="X", city="LA", timezone="America/Los_Angeles"))
+        session.add(
+            Event(
+                id="evt_x", venue_id="ven_x", name="N", starts_at=local,
+                category=EventCategory.basketball,
+            )
+        )
+        session.commit()
+    with session_factory(path)() as session:
+        event = session.get(Event, "evt_x")
+        assert event is not None
+        offset = event.starts_at.utcoffset()
+        assert offset is not None and offset.total_seconds() == 0  # stored as UTC
+        back = event.starts_at.astimezone(ZoneInfo("America/Los_Angeles"))
+        assert (back.hour, back.minute) == (19, 0)  # correct local time preserved
