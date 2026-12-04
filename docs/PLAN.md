@@ -106,6 +106,9 @@ Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the fron
       system context, request lifecycle, seat state machine, data-model ERD, and domain-function
       map, marked built vs planned. Update it as components land.
 - [ ] (C) A **polished/interactive version at M4** for the demo (HTML artifact).
+- [ ] (C, optional) A **basic end-user web frontend** (a simple ticket-desk screen) — a nice-to-have
+      in M4, explicitly **not** the portfolio centerpiece (the conversational + Slack UX is). Build
+      only if time allows after the measured deliverables.
 
 ## M4 — Measure + show
 

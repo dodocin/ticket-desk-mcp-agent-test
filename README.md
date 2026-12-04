@@ -42,6 +42,47 @@ make seed         # build the synthetic DB
 make up           # start the n8n + Mailpit showcase stack
 ```
 
+## Use the MCP server
+
+The server exposes five read tools (`list_events`, `check_allocation`, `get_account`,
+`lookup_order`, `list_pending_approvals`) plus a few example prompts. Seed the DB first (`make seed`).
+
+**Inspect the tools directly (no LLM):**
+
+```bash
+npx @modelcontextprotocol/inspector uv run python -m ticketdesk.mcp_server
+```
+
+**Talk to it through Claude Code** (natural language → the right tool call):
+
+```bash
+claude mcp add ticketdesk \
+  -e DB_PATH="$PWD/ticketdesk.db" \
+  -- uv run --directory "$PWD" python -m ticketdesk.mcp_server
+# then start a new `claude` session and ask e.g. "What basketball games are coming up, and how many seats are left?"
+```
+
+**Claude Desktop** — add to its MCP config (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "ticketdesk": {
+      "command": "uv",
+      "args": ["run", "--directory", "/abs/path/to/ticket-desk-agent", "python", "-m", "ticketdesk.mcp_server"],
+      "env": { "DB_PATH": "/abs/path/to/ticket-desk-agent/ticketdesk.db" }
+    }
+  }
+}
+```
+
+## Evals
+
+Golden question/answer sets live in [`evals/`](evals/) — see [`evals/README.md`](evals/README.md).
+Currently `evals/mcp_questions.jsonl` holds 10 staff questions across the five tools (expected
+answers reviewed by a human). The one-command eval **runner** that executes and scores them arrives
+in M2.
+
 ## Where this would connect (not built)
 
 Salesforce, Concur, voice intake, and real venue/ticketing integrations are out of scope; the README
