@@ -1,17 +1,17 @@
 """`make seed` -> build and populate the synthetic DB.
 
-M0: create an empty SQLite file. M1 replaces this with the fixed-seed synthetic data generator.
+Creates the schema now; the fixed-seed synthetic data generator is the next M1 step.
 """
 
 from __future__ import annotations
 
-from ticketdesk.db.database import create_empty_db, db_path
+from ticketdesk.db.database import create_schema, db_path
 
 
 def main() -> None:
     path = db_path()
-    create_empty_db(path)
-    print(f"seeded (empty) db at {path} — real synthetic seed data arrives in M1")
+    create_schema(path)
+    print(f"schema created at {path} — synthetic seed data generator is the next M1 step")
 
 
 if __name__ == "__main__":

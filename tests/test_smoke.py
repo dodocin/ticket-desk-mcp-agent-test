@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from sqlalchemy import inspect
+
 import ticketdesk
 from ticketdesk.config import load_config
-from ticketdesk.db.database import create_empty_db, drop_db
+from ticketdesk.db.database import create_schema, drop_db, make_engine
 
 
 def test_package_version() -> None:
@@ -22,9 +24,25 @@ def test_config_defaults(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     assert cfg.cheap_model != cfg.strong_model
 
 
-def test_seed_and_reset_create_db(tmp_path: Path) -> None:
+def test_schema_creates_all_tables(tmp_path: Path) -> None:
     path = tmp_path / "test.db"
-    create_empty_db(path)
+    create_schema(path)
     assert path.exists()
+    tables = set(inspect(make_engine(path)).get_table_names())
+    expected = {
+        "venues",
+        "events",
+        "inventory",
+        "accounts",
+        "employees",
+        "requests",
+        "orders",
+        "order_guests",
+        "compliance_rules",
+        "approvals",
+        "runs",
+        "audit_log",
+    }
+    assert expected <= tables
     drop_db(path)
     assert not path.exists()
