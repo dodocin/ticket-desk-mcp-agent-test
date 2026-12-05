@@ -44,12 +44,14 @@ def extract_request(
     *,
     client: Any | None = None,
     model: str | None = None,
+    feedback: str | None = None,
 ) -> ExtractionResult:
     """Extract an ``ExtractedRequest`` from free text, with telemetry for logging.
 
     Pass ``client`` (anything exposing ``messages.parse``) in tests to avoid a real API call — the
     seam is typed ``Any`` on purpose. ``model`` overrides the configured default (cheap model); the
-    retry path uses it to escalate to the strong model.
+    retry path uses it to escalate to the strong model. ``feedback`` is appended to the system
+    prompt on a re-ask so the model can correct a previous invalid response.
     """
     cfg = load_config()
     model = model or cfg.cheap_model
@@ -57,11 +59,15 @@ def extract_request(
         client if client is not None else anthropic.Anthropic(api_key=cfg.anthropic_api_key)
     )
 
+    system = SYSTEM_PROMPT
+    if feedback:
+        system = f"{SYSTEM_PROMPT}\n\nYour previous response was invalid: {feedback}\nCorrect it."
+
     start = time.perf_counter()
     response = active.messages.parse(
         model=model,
         max_tokens=1024,
-        system=SYSTEM_PROMPT,
+        system=system,
         messages=[{"role": "user", "content": text}],
         output_format=ExtractedRequest,
     )

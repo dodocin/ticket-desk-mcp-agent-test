@@ -10,9 +10,45 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from sqlalchemy.orm import Session
+
 from ticketdesk.db.database import db_path, session_factory
 from ticketdesk.db.models import Run, RunOutcome, RunStep
 from ticketdesk.ids import new_id
+
+
+def record_run(
+    session: Session,
+    *,
+    request_id: str | None,
+    step: RunStep,
+    outcome: RunOutcome,
+    model: str | None = None,
+    prompt_version: str | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    cost_usd: float | None = None,
+    latency_ms: int | None = None,
+    error: str | None = None,
+    human_fixed: bool = False,
+) -> None:
+    """Insert one runs row on the caller's session (caller commits). Used by the intake pipeline."""
+    session.add(
+        Run(
+            id=new_id("run"),
+            request_id=request_id,
+            step=step,
+            model=model,
+            prompt_version=prompt_version,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost_usd=cost_usd,
+            latency_ms=latency_ms,
+            outcome=outcome,
+            error=error,
+            human_fixed=human_fixed,
+        )
+    )
 
 
 @contextmanager
