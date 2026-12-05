@@ -13,9 +13,14 @@ human had to step in.
 
 ## Status
 
-🚧 Work in progress — **M0 (skeleton)**. See [`docs/PLAN.md`](docs/PLAN.md) for the milestone plan
-and [`CLAUDE.md`](CLAUDE.md) for the design decisions. Measured numbers will be added here only once
-they are actually measured.
+🚧 Work in progress — **M0–M2 complete** (skeleton, MCP read tools + conversational UI, intake
+pipeline). Next: M3 (rules, approval tokens, write tools, orchestration). See
+[`docs/PLAN.md`](docs/PLAN.md) for the milestone plan, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+for diagrams, and [`CLAUDE.md`](CLAUDE.md) for design decisions.
+
+**Measured so far:** intake field accuracy **100% (36/36)** and ambiguity recall **1.0** on the
+12-case golden set (`claude-haiku-5-5`, ~$0.002/run) — see [`evals/NOTES.md`](evals/NOTES.md). More
+numbers land as components do; only measured values appear here.
 
 ## Architecture (one domain layer, two front doors)
 

@@ -60,21 +60,19 @@ through Claude, scored) lands with the eval runner — see M2 and `evals/README.
 
 Goal: free text → validated structured request, measured.
 
-- [ ] (C) `TicketRequest` Pydantic v2 schema (event_query, resolved_event_id?, quantity,
-      account_name, resolved_account_id?, date_hint, business_reason, guest_names[], ambiguities[]).
-- [ ] (C) Extraction via Anthropic structured output; model/prompt-version from config.
-- [ ] (D) **Resolution logic** (fuzzy event/account match → fill IDs → record ambiguities) —
-      **Claude specs interface + tests first.** Mini-design: candidate generation → scoring →
-      ambiguity threshold.
-- [ ] (C) Validation + re-ask loop (max 2 retries; stronger model on 2nd failure).
-- [ ] (C) Run logging on every model call (tokens, cost, latency, outcome, human_fixed).
-- [ ] (C) Model fully mocked in tests; deterministic fixtures.
-- [ ] (C) Fix the **eval scoring rubric** in `evals/README` before labels: exact for IDs/quantity,
-      normalized for names, ambiguity-recall definition.
-- [ ] (C) Small trustworthy slice of `evals/requests.jsonl` first (clean, missing-qty, ambiguous
-      event, misspelled account, government, over-limit, same-day, two rejects), sized up later.
+- [x] (C) `TicketRequest` + `ExtractedRequest` Pydantic v2 schemas (model output can't emit IDs).
+- [x] (C) Extraction via Anthropic `messages.parse`; model/prompt-version from config; cost pricing.
+- [x] (D) **Resolution logic** — difflib fuzzy event/account match, date-hint narrowing, ambiguity
+      detection. Built together with explanation; 8 tests.
+- [x] (C) Validation + re-ask loop (max 2 retries; escalate to strong model on 3rd attempt).
+- [x] (C) Run logging on every step (tokens, cost, latency, outcome) via `record_run`.
+- [x] (C) Model fully mocked in tests; deterministic fixtures.
+- [x] (C) Eval scoring rubric fixed in `evals/README` (exact for IDs/quantity; ambiguity recall).
+- [x] (C) `evals/requests.jsonl` — 12-case trustworthy slice across all categories; eval runner
+      (`make eval`) seeds a pinned DB, runs intake, scores. **Doruk reviews labels.**
 
-**Checkpoint:** ≥90% field accuracy on the request set; every miss written up in `evals/NOTES.md`.
+**Checkpoint: MET — field accuracy 100% (36/36), ambiguity recall 1.0, ~$0.002** (12 cases, haiku).
+Finding (model over-flags ambiguity) written up in `evals/NOTES.md`; informs the M3 auto-approve gate.
 
 ---
 

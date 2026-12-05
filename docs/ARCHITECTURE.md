@@ -21,7 +21,7 @@ flowchart LR
 
     api["FastAPI service<br/>/intake /rules /allocate<br/>🚧 planned"]
     mcp["MCP server (stdio)<br/>5 read tools ✓<br/>+ 3 example prompts ✓"]
-    domain["domain/ — pure Python<br/>events, inventory ✓<br/>rules, resolution, approvals 🚧"]
+    domain["domain/ + intake — pure Python<br/>events, inventory, intake ✓<br/>rules, approvals 🚧"]
     db[("SQLite<br/>12 tables ✓ · seeded ✓")]
 
     n8n --> api
@@ -45,7 +45,7 @@ only extracts and flags. Writes require a single-use approval token.
 
 ```mermaid
 flowchart TD
-    A["Employee request<br/>(email / form) 🚧"] --> B["intake: parse + resolve 🚧"]
+    A["Employee request<br/>(email / form) 🚧"] --> B["intake: parse + resolve ✓"]
     B --> C{"rules: deterministic 🚧"}
     C -->|auto_approve| D["mint approval token 🚧"]
     C -->|needs_approval| E["manager approves<br/>(Slack / fallback page) 🚧"]
@@ -58,8 +58,8 @@ flowchart TD
 
     classDef built fill:#dcfce7,stroke:#16a34a,color:#14532d;
     classDef planned fill:#f1f5f9,stroke:#94a3b8,color:#475569,stroke-dasharray:5 3;
-    class F,G built;
-    class A,B,C,D,E,X,H,Z planned;
+    class B,F,G built;
+    class A,C,D,E,X,H,Z planned;
 ```
 
 > The seat-moving steps (`hold_seats` / `assign_seats`) already exist as domain ops; the write
@@ -210,10 +210,13 @@ What exists today, and which MCP tool each backs.
 | `domain/inventory` | `hold_seats` | available → held (+order), atomic | ✓ | `reserve_tickets` 🚧 |
 | `domain/inventory` | `assign_seats` | held → assigned, atomic | ✓ | `assign_guest` 🚧 |
 | `domain/inventory` | `release_seats` | held → available (clear order), atomic | ✓ | (cancel / expiry) 🚧 |
+| `intake/extract` | `extract_request` | text → ExtractedRequest (structured output) + cost | ✓ | intake ✓ |
+| `intake/resolve` | `resolve_request` | difflib event/account match, ambiguities | ✓ | intake ✓ |
+| `intake/service` | `run_intake` | extract → resolve → persist, re-ask, run logging | ✓ | intake ✓ |
+| `metrics/eval` | `make eval` | score intake accuracy on the golden set | ✓ | CLI ✓ |
 | `domain/rules` | rules engine | deterministic decision + reasons | 🚧 | `POST /rules` 🚧 |
-| `domain` | resolution | fuzzy event/account match, ambiguities | 🚧 | intake 🚧 |
 | `domain` | `verify_approval_token` | single-use token check | 🚧 | write tools 🚧 |
 
 ---
 
-*Last updated: M1, after all five read tools (events, allocation, accounts, orders, approvals).*
+*Last updated: M2 complete — intake pipeline (extract → resolve → persist) + eval runner.*
