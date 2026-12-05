@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ticketdesk.config import load_config
 from ticketdesk.db.database import create_schema, db_path, session_factory
 from ticketdesk.db.models import (
     Account,
@@ -175,7 +176,7 @@ def _accounts(rng: random.Random, employee_ids: list[str]) -> list[Account]:
 def _events_and_inventory(rng: random.Random) -> tuple[list[Event], list[Inventory]]:
     events: list[Event] = []
     inventory: list[Inventory] = []
-    base = datetime.now(UTC).date()
+    base = load_config().seed_base_date
     categories = list(EventCategory)
     seat_counter = 1
     for n in range(1, NUM_EVENTS + 1):

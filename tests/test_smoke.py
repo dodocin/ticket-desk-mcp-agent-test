@@ -6,7 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import inspect
+import pytest
+from sqlalchemy import inspect, select
 
 import ticketdesk
 from ticketdesk.config import load_config
@@ -67,6 +68,25 @@ def test_seed_generator_counts(tmp_path: Path) -> None:
     assert counts["requests"] == 4
     assert counts["orders"] == 2
     assert counts["pending_approvals"] == 2
+
+
+def test_seed_is_reproducible_with_pinned_base_date(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SEED_BASE_DATE", "2026-12-01")
+
+    def seed_and_snapshot(name: str) -> list[tuple[str, str, str]]:
+        path = tmp_path / name
+        create_schema(path)
+        with session_factory(path)() as s:
+            generate(s)
+        with session_factory(path)() as s:
+            return [
+                (e.id, e.name, e.starts_at.isoformat())
+                for e in s.scalars(select(Event).order_by(Event.id))
+            ]
+
+    assert seed_and_snapshot("a.db") == seed_and_snapshot("b.db")
 
 
 def test_datetime_roundtrips_as_utc(tmp_path: Path) -> None:
