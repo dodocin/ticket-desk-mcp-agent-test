@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from ticketdesk.db.models import SeatTier
+
 
 class ExtractedRequest(BaseModel):
     """The structured output the model produces from the raw request text."""
@@ -18,6 +20,15 @@ class ExtractedRequest(BaseModel):
     event_query: str = Field(description="The event as the requester described it.")
     quantity: int | None = Field(
         default=None, ge=1, description="Number of tickets requested, or null if not stated."
+    )
+    tier: SeatTier | None = Field(
+        default=None,
+        description=(
+            "The seating tier the requester named, mapped to one of courtside, suite, club, "
+            'lower_bowl, upper_bowl (e.g. "courtside"->courtside, "lower bowl"/"lowers"->'
+            'lower_bowl, "box"/"suite"->suite, "nosebleeds"/"uppers"->upper_bowl). Null if no '
+            "tier is mentioned."
+        ),
     )
     account_name: str | None = Field(
         default=None, description="The client account the tickets are for, as described."
@@ -43,6 +54,7 @@ class TicketRequest(BaseModel):
     event_query: str
     resolved_event_id: str | None = None
     quantity: int | None = Field(default=None, ge=1)
+    tier: SeatTier | None = None
     account_name: str | None = None
     resolved_account_id: str | None = None
     date_hint: str | None = None
@@ -56,6 +68,7 @@ class TicketRequest(BaseModel):
         return cls(
             event_query=extracted.event_query,
             quantity=extracted.quantity,
+            tier=extracted.tier,
             account_name=extracted.account_name,
             date_hint=extracted.date_hint,
             business_reason=extracted.business_reason,

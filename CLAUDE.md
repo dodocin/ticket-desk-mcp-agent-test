@@ -109,8 +109,15 @@ make up       # docker-compose up (n8n, Mailpit, service)
   validation; on failure re-ask the model with the error (max 2 retries); cheap model by default,
   stronger model on the second validation failure. Every call logged to `runs`.
 - **Rules** (`POST /rules`): deterministic. Returns `auto_approve | needs_approval | reject` +
-  `reasons[]`. Auto-approve only when: all fields resolved, no ambiguities, value under requester's
-  approval limit, account not government, within annual gift limit, event > 48h away.
+  `reasons[]`. Gates on **structured resolution state, never the model's free-text ambiguities**
+  (the model over-flags — measured 100% false-flag rate, see `evals/NOTES.md`).
+  - **auto_approve** iff all of: event + account + quantity resolved; tier known; per-seat face ≤
+    $500 (per-guest limit); request total (qty × tier face) ≤ requester's approval limit; account
+    YTD gift + total ≤ $20k (annual cap); account not government; event > 48h away.
+  - **reject** iff the gift would push the account over the $20k annual cap (the one non-waivable
+    stop). Everything else non-auto is **needs_approval** — incl. government, over per-guest /
+    requester limit, same-day / <48h, missing or ambiguous info (unknown account/event → triage,
+    not reject), tier unknown.
 - **Approval + write**: needs-approval → manager via Slack (n8n send-and-wait) or the fallback
   approval page → approval mints a single-use token → orchestrator calls the write tool → domain
   verifies the token → write + `audit_log`.

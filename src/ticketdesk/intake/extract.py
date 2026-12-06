@@ -21,10 +21,11 @@ from ticketdesk.metrics.pricing import estimate_cost_usd
 SYSTEM_PROMPT = (
     "You extract structured ticket requests for Suiteside Hospitality's corporate-ticket "
     "desk (a fictional demo). From the message, fill the fields: the event as described, "
-    "quantity, the client account, any date phrase (verbatim), the business reason, and "
-    "named guests. Put anything unclear or missing (e.g. no quantity, or an event that "
-    "could match several games) in 'ambiguities'. Do not guess database IDs or invent "
-    "details the message does not contain; leave unknown fields null or empty."
+    "quantity, the seating tier (only if the requester named one — map it to one of the "
+    "allowed tier values, else null), the client account, any date phrase (verbatim), the "
+    "business reason, and named guests. Put anything unclear or missing (e.g. no quantity, or "
+    "an event that could match several games) in 'ambiguities'. Do not guess database IDs or "
+    "invent details the message does not contain; leave unknown fields null or empty."
 )
 
 

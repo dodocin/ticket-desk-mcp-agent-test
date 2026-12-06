@@ -18,9 +18,12 @@ pipeline). Next: M3 (rules, approval tokens, write tools, orchestration). See
 [`docs/PLAN.md`](docs/PLAN.md) for the milestone plan, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 for diagrams, and [`CLAUDE.md`](CLAUDE.md) for design decisions.
 
-**Measured so far:** intake field accuracy **100% (36/36)** and ambiguity recall **1.0** on the
-12-case golden set (`claude-haiku-5-5`, ~$0.002/run) — see [`evals/NOTES.md`](evals/NOTES.md). More
-numbers land as components do; only measured values appear here.
+**Measured so far:** on a 17-case golden set (`claude-haiku-5-5`, ~$0.003/run) — intake field
+accuracy **100% (51/51)**, seat-tier extraction **100%**, and blocking-ambiguity recall **100%**.
+The model's false-flag rate is **100%** (it flags every request, even clean ones), which is why the
+compliance gate reads structured state, not the model's free-text flags — see
+[`evals/NOTES.md`](evals/NOTES.md). More numbers land as components do; only measured values appear
+here.
 
 ## Architecture (one domain layer, two front doors)
 
@@ -84,9 +87,10 @@ claude mcp add ticketdesk \
 ## Evals
 
 Golden question/answer sets live in [`evals/`](evals/) — see [`evals/README.md`](evals/README.md).
-Currently `evals/mcp_questions.jsonl` holds 10 staff questions across the five tools (expected
-answers reviewed by a human). The one-command eval **runner** that executes and scores them arrives
-in M2.
+`evals/requests.jsonl` holds 17 intake cases with grounded `tier` and `decision` labels; `make eval`
+runs them through the real model and scores extraction + resolution (decisions are scored once the
+M3 rules engine lands). `evals/mcp_questions.jsonl` holds 10 staff questions across the five tools
+for a separate tools-in-the-loop harness. Human-reviewed labels throughout.
 
 ## Where this would connect (not built)
 

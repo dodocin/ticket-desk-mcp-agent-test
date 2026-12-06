@@ -68,11 +68,15 @@ Goal: free text → validated structured request, measured.
 - [x] (C) Run logging on every step (tokens, cost, latency, outcome) via `record_run`.
 - [x] (C) Model fully mocked in tests; deterministic fixtures.
 - [x] (C) Eval scoring rubric fixed in `evals/README` (exact for IDs/quantity; ambiguity recall).
-- [x] (C) `evals/requests.jsonl` — 12-case trustworthy slice across all categories; eval runner
-      (`make eval`) seeds a pinned DB, runs intake, scores. **Doruk reviews labels.**
+- [x] (C) `evals/requests.jsonl` — 17-case grounded slice across all categories, with `tier` and
+      seed-grounded `decision` labels; eval runner (`make eval`) seeds a pinned DB + clock, runs
+      intake, scores extraction/resolution + diagnostics. **Doruk reviews labels.**
 
-**Checkpoint: MET — field accuracy 100% (36/36), ambiguity recall 1.0, ~$0.002** (12 cases, haiku).
-Finding (model over-flags ambiguity) written up in `evals/NOTES.md`; informs the M3 auto-approve gate.
+**Checkpoint: MET — field accuracy 100% (51/51), tier accuracy 100%, blocking-ambiguity recall
+100%, ~$0.0034** (17 cases, haiku). The model's false-flag rate is 100% (flags every request):
+written up in `evals/NOTES.md`, and the reason the M3 auto-approve gate reads structured state, not
+free-text flags. The grounded `decision` labels (auto_approve / needs_approval / reject) are the M3
+rules-engine contract, scored once that engine exists.
 
 ---
 
