@@ -16,7 +16,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from ticketdesk.api.app import create_app, get_client, get_db_path, get_now
+from ticketdesk.api.app import create_app
+from ticketdesk.api.deps import get_client, get_db_path, get_now
 from ticketdesk.db.database import create_schema, session_factory
 from ticketdesk.db.models import SeatTier
 from ticketdesk.db.seed import generate
@@ -143,3 +144,38 @@ def test_reject_endpoint_declines(client: TestClient) -> None:
     assert resp.status_code == 200
     assert resp.json()["status"] == "rejected"
     assert client.get(f"/requests/{rid}").json()["orders"] == []
+
+
+# --- fallback approval page -----------------------------------------------------------------------
+
+
+def test_approval_queue_lists_parked_requests(client: TestClient) -> None:
+    parked = _intake(client, account="City of Harbor", quantity=2, tier=SeatTier.lower_bowl)
+    _intake(client, account="Acme Corp", quantity=2, tier=SeatTier.lower_bowl)  # auto, not parked
+
+    page = client.get("/approvals")
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    assert parked["request_id"] in page.text  # the parked one is listed
+    assert "Approvals queue" in page.text
+
+
+def test_approval_detail_shows_reasons_and_controls(client: TestClient) -> None:
+    parked = _intake(client, account="City of Harbor", quantity=2, tier=SeatTier.lower_bowl)
+    page = client.get(f"/approvals/{parked['request_id']}")
+    assert page.status_code == 200
+    assert "government accounts require manual review" in page.text
+    assert "Approve" in page.text and "Reject" in page.text
+    # the page posts to the real JSON endpoint — one approval path
+    assert f"/requests/{parked['request_id']}/" in page.text
+
+
+def test_approval_detail_hides_controls_when_not_parked(client: TestClient) -> None:
+    done = _intake(client, account="Acme Corp", quantity=2, tier=SeatTier.lower_bowl)  # allocated
+    page = client.get(f"/approvals/{done['request_id']}")
+    assert page.status_code == 200
+    assert "nothing to do" in page.text
+
+
+def test_approval_detail_404_for_unknown(client: TestClient) -> None:
+    assert client.get("/approvals/req_nope").status_code == 404

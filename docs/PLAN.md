@@ -106,7 +106,9 @@ Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the fron
       `approve_request` / `reject_request` (manager resume). Auto-approve fulfills in one call;
       needs-approval parks and writes nothing; reject is the hard stop; a manager cannot approve a
       reject. Notify is an injected sink (Mailpit sender lands with n8n). 8 tests.
-- [ ] (C) Fallback approval page (minimal UI).
+- [x] (C) Fallback approval page (minimal UI) — server-rendered queue + per-request detail with
+      Approve/Reject. Holds no logic: the buttons POST to the same `/approve`·`/reject` JSON
+      endpoints (inline fetch), so there's one approval path. Simple acting-as identity. 4 tests.
 - [ ] (C) n8n workflow calling the FastAPI endpoints; export `n8n/workflow.json` + setup steps.
 - [ ] (C) `evals/scenarios.yaml` (20 end-to-end, assert final DB state); Doruk reviews labels.
 

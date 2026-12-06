@@ -48,7 +48,7 @@ flowchart TD
     A["Employee request<br/>(email / form) 🚧"] --> B["intake: parse + resolve ✓"]
     B --> C{"rules: deterministic ✓"}
     C -->|auto_approve| D["mint approval token ✓"]
-    C -->|needs_approval| E["manager approves<br/>(Slack / fallback page) 🚧"]
+    C -->|needs_approval| E["manager approves<br/>(fallback page ✓ / Slack 🚧)"]
     E --> D
     C -->|reject| X["rejected 🚧"]
     D --> F["reserve_tickets → hold_seats ✓"]
@@ -65,8 +65,9 @@ flowchart TD
 > The rules engine, the single-use approval token, the token-gated write tools (`reserve_tickets` /
 > `assign_guest`, which call `hold_seats` / `assign_seats` and append to `audit_log`), and the
 > **Python orchestrator** that strings them together (`submit_request` / `approve_request` /
-> `reject_request`) are built and tested, and the FastAPI front door exposes them over HTTP. What
-> remains in M3 is the manager-approval UX, the Mailpit notify sender, and the n8n showcase.
+> `reject_request`) are built and tested, the FastAPI front door exposes them over HTTP, and the
+> fallback approval page gives a manager a UI over the same endpoints. What remains in M3 is the
+> Mailpit notify sender and the n8n showcase.
 
 ---
 
@@ -225,8 +226,10 @@ What exists today, and which MCP tool each backs.
 | `domain/orchestrator` | `submit_request` | intake → rules → branch → fulfill (the spine) | ✓ | FastAPI `POST /intake` ✓ |
 | `domain/orchestrator` | `approve_request` / `reject_request` | manager resume of a parked request | ✓ | FastAPI `POST /requests/{id}/approve`·`/reject` ✓ |
 | `api/app` | `create_app` | FastAPI front door — thin adapters over the orchestrator | ✓ | `make api` ✓ |
+| `api/approval_page` | `router` | fallback manager UI — queue + Approve/Reject over the JSON API | ✓ | `GET /approvals` ✓ |
 
 ---
 
 *Last updated: M3 — guardrail (rules, approval tokens, token-gated writes + audit), the Python
-orchestrator spine, and the FastAPI front door. Remaining M3: approval UX, n8n/Mailpit, scenarios.*
+orchestrator spine, the FastAPI front door, and the fallback approval page. Remaining M3: the
+Mailpit notify sender and the n8n showcase, then end-to-end scenarios.*

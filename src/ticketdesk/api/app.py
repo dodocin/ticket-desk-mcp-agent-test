@@ -22,15 +22,13 @@ intake step builds a real Anthropic client itself.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from pathlib import Path
-from typing import Annotated, Any
-
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from ticketdesk.db.database import db_path, session_factory
+from ticketdesk.api.approval_page import router as approval_router
+from ticketdesk.api.deps import Clock, DbPath, ModelClient
+from ticketdesk.db.database import session_factory
 from ticketdesk.db.models import Order, Request, RequestSource, Run
 from ticketdesk.domain.orchestrator import (
     OrchestratorError,
@@ -41,32 +39,6 @@ from ticketdesk.domain.orchestrator import (
 )
 from ticketdesk.domain.rules import Decision, evaluate_request
 from ticketdesk.intake.schema import TicketRequest
-
-
-def get_db_path() -> Path:
-    """The SQLite file to serve. Overridden in tests to a temp DB."""
-    return db_path()
-
-
-def get_client() -> Any | None:
-    """The model client for intake. ``None`` -> a real Anthropic client is built downstream.
-
-    Overridden in tests with a fake exposing ``messages.parse`` so no real API call is made.
-    """
-    return None
-
-
-def get_now() -> datetime:
-    """The decision clock. Overridden in tests to pin the rules' timing checks."""
-    return datetime.now(UTC)
-
-
-# Dependency aliases — the Annotated form keeps the call out of the default (ruff B008) and reads
-# cleanly at each endpoint.
-DbPath = Annotated[Path, Depends(get_db_path)]
-ModelClient = Annotated[Any, Depends(get_client)]
-Clock = Annotated[datetime, Depends(get_now)]
-
 
 # --- request / response models -------------------------------------------------------------------
 
@@ -144,6 +116,7 @@ def _to_out(result: OrchestratorResult) -> RequestOut:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Ticket Desk Agent", version="0.1.0")
+    app.include_router(approval_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:
