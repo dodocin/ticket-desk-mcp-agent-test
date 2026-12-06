@@ -19,9 +19,9 @@ flowchart LR
         claude["Claude via MCP<br/>(Inspector / Claude Code) ✓"]
     end
 
-    api["FastAPI service<br/>/intake /rules /allocate<br/>🚧 planned"]
+    api["FastAPI service<br/>/intake /rules approve/reject ✓"]
     mcp["MCP server (stdio)<br/>5 read + 2 write tools ✓<br/>+ 3 example prompts ✓"]
-    domain["domain/ + intake — pure Python<br/>events, inventory, intake ✓<br/>rules, approval tokens, writes ✓"]
+    domain["domain/ + intake — pure Python<br/>events, inventory, intake ✓<br/>rules, tokens, writes, orchestrator ✓"]
     db[("SQLite<br/>12 tables ✓ · seeded ✓")]
 
     n8n --> api
@@ -32,8 +32,8 @@ flowchart LR
 
     classDef built fill:#dcfce7,stroke:#16a34a,color:#14532d;
     classDef planned fill:#f1f5f9,stroke:#94a3b8,color:#475569,stroke-dasharray:5 3;
-    class claude,mcp,domain,db built;
-    class n8n,api planned;
+    class claude,mcp,domain,db,api built;
+    class n8n planned;
 ```
 
 ---
@@ -65,8 +65,8 @@ flowchart TD
 > The rules engine, the single-use approval token, the token-gated write tools (`reserve_tickets` /
 > `assign_guest`, which call `hold_seats` / `assign_seats` and append to `audit_log`), and the
 > **Python orchestrator** that strings them together (`submit_request` / `approve_request` /
-> `reject_request`) are built and tested. What remains in M3 is the outward wiring: the FastAPI
-> front door, the manager-approval UX, the Mailpit notify sender, and the n8n showcase.
+> `reject_request`) are built and tested, and the FastAPI front door exposes them over HTTP. What
+> remains in M3 is the manager-approval UX, the Mailpit notify sender, and the n8n showcase.
 
 ---
 
@@ -222,10 +222,11 @@ What exists today, and which MCP tool each backs.
 | `domain/writes` | `reserve_tickets` | token-gated hold + order + audit | ✓ | MCP `reserve_tickets` ✓ |
 | `domain/writes` | `assign_guests` | token-gated assign + guests + audit | ✓ | MCP `assign_guest` ✓ |
 | `domain/audit` | `record_audit` | append-only log of every mutation | ✓ | (all writes) ✓ |
-| `domain/orchestrator` | `submit_request` | intake → rules → branch → fulfill (the spine) | ✓ | FastAPI `/intake` / n8n 🚧 |
-| `domain/orchestrator` | `approve_request` / `reject_request` | manager resume of a parked request | ✓ | approval UX 🚧 |
+| `domain/orchestrator` | `submit_request` | intake → rules → branch → fulfill (the spine) | ✓ | FastAPI `POST /intake` ✓ |
+| `domain/orchestrator` | `approve_request` / `reject_request` | manager resume of a parked request | ✓ | FastAPI `POST /requests/{id}/approve`·`/reject` ✓ |
+| `api/app` | `create_app` | FastAPI front door — thin adapters over the orchestrator | ✓ | `make api` ✓ |
 
 ---
 
-*Last updated: M3 — guardrail (rules, approval tokens, token-gated writes + audit) and the Python
-orchestrator spine. Remaining M3: FastAPI, approval UX, n8n/Mailpit, scenarios.*
+*Last updated: M3 — guardrail (rules, approval tokens, token-gated writes + audit), the Python
+orchestrator spine, and the FastAPI front door. Remaining M3: approval UX, n8n/Mailpit, scenarios.*

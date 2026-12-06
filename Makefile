@@ -1,4 +1,4 @@
-.PHONY: seed reset test eval mcp up down
+.PHONY: seed reset test eval mcp api up down
 
 # Build/populate the synthetic SQLite DB (M0: empty file; real seed data in M1).
 seed:
@@ -21,6 +21,10 @@ eval:
 # Run the MCP server over stdio.
 mcp:
 	uv run python -m ticketdesk.mcp_server
+
+# Run the FastAPI service (the n8n-facing front door) on :8000 with reload.
+api:
+	uv run uvicorn ticketdesk.api.app:app --reload --port 8000
 
 # Showcase stack: n8n + Mailpit.
 up:

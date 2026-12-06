@@ -97,7 +97,11 @@ Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the fron
 - [x] (D→C) **Rules engine** (`domain/rules.py`: pure `decide` + `evaluate_request`) — a unit test
       per rule, plus an integration test replaying all 17 grounded eval labels. Gates on structured
       state, not the model's flags; limits loaded from the `compliance_rules` table.
-- [ ] (C) FastAPI endpoints: `/intake`, `/rules`, `/allocate`, runs — thin adapters over domain.
+- [x] (C) FastAPI endpoints — thin adapters over the orchestrator: `POST /intake`,
+      `POST /requests/{id}/approve`·`/reject`, read-only `POST /rules`, `GET /requests/{id}` (status
+      + orders + runs). No bare `/allocate`: allocation needs a minted token and only happens inside
+      the orchestrator, so the manual trigger is `approve`. `get_db_path`/`get_client`/`get_now` are
+      overridable deps (temp DB, mocked model, pinned clock). `make api`. 7 tests.
 - [x] (C) Python orchestrator (source of truth): `submit_request` (intake → rules → branch) +
       `approve_request` / `reject_request` (manager resume). Auto-approve fulfills in one call;
       needs-approval parks and writes nothing; reject is the hard stop; a manager cannot approve a
