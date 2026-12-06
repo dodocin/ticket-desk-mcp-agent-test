@@ -14,7 +14,10 @@ human had to step in.
 ## Status
 
 🚧 Work in progress — **M0–M2 complete** (skeleton, MCP read tools + conversational UI, intake
-pipeline). Next: M3 (rules, approval tokens, write tools, orchestration). See
+pipeline) and the **M3 guardrail** landed: a deterministic rules engine, single-use approval
+tokens, and token-gated write tools with an audit log (no seat moves without a valid token).
+Remaining M3: the orchestrator, FastAPI front door, manager-approval UX, n8n/Mailpit, and
+end-to-end scenarios. See
 [`docs/PLAN.md`](docs/PLAN.md) for the milestone plan, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 for diagrams, and [`CLAUDE.md`](CLAUDE.md) for design decisions.
 

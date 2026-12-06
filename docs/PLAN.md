@@ -84,13 +84,19 @@ rules-engine contract, scored once that engine exists.
 
 Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the front of this milestone.
 
-- [ ] (C) `approvals` table (token, request_id, action, params, expires_at, used).
-- [ ] (D) `verify_approval_token(...)` in the domain layer — **Claude writes tests first**: valid
-      passes; expired fails; wrong request_id fails; action mismatch fails; already-used fails.
-- [ ] (C) Token minting: on human approve (approval page / Slack) and on `auto_approve`.
-- [ ] (C) MCP write tools `reserve_tickets`, `assign_guest` — require a valid token, else refuse with
-      a clear explanation. Every call → `audit_log`.
-- [ ] (D) **Rules engine** (`decision + reasons[]`) — **Claude writes unit tests per rule first.**
+- [x] (C) `approvals` table (token, request_id, action, params, expires_at, used). *(schema was in
+      M1; token logic lands here.)*
+- [x] (D→C) `verify_approval_token(...)` + `mint` / `consume` in `domain/approval_tokens.py` — the
+      five checks (valid / expired / wrong request / action mismatch / used) are tested. *Doruk
+      asked Claude to implement rather than hand-implement; tests were written to the same spec.*
+- [x] (C) Token minting (`mint_approval_token`) — same opaque single-use token for `auto_approve`
+      and manual approval; `created_by` records who authorized it.
+- [x] (C) MCP write tools `reserve_tickets`, `assign_guest` (`domain/writes.py`) — verify a token
+      first, refuse without mutating ({"ok": false, …}) when it's missing/invalid, append to
+      `audit_log` on success. "Zero writes without a token" is covered by tests.
+- [x] (D→C) **Rules engine** (`domain/rules.py`: pure `decide` + `evaluate_request`) — a unit test
+      per rule, plus an integration test replaying all 17 grounded eval labels. Gates on structured
+      state, not the model's flags; limits loaded from the `compliance_rules` table.
 - [ ] (C) FastAPI endpoints: `/intake`, `/rules`, `/allocate`, runs — thin adapters over domain.
 - [ ] (C) Python orchestrator (source of truth): trigger → intake → rules → branch
       (auto-approve | manager approval) → allocate → notify (Mailpit) → close.

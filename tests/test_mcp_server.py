@@ -3,20 +3,31 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
 
 from ticketdesk.db.database import create_schema, session_factory
-from ticketdesk.db.models import Run, RunStep
+from ticketdesk.db.models import (
+    ApprovalAction,
+    Request,
+    RequestSource,
+    RequestStatus,
+    Run,
+    RunStep,
+)
 from ticketdesk.db.seed import generate
+from ticketdesk.domain.approval_tokens import mint_approval_token
 from ticketdesk.mcp_server.server import (
+    assign_guest,
     check_allocation,
     get_account,
     list_events,
     list_pending_approvals,
     lookup_order,
+    reserve_tickets,
     server,
 )
 
@@ -25,6 +36,41 @@ def _seed_to(path: Path) -> None:
     create_schema(path)
     with session_factory(path)() as session:
         generate(session)
+
+
+def _add_request(path: Path, rid: str) -> None:
+    with session_factory(path)() as session:
+        session.add(
+            Request(
+                id=rid,
+                raw_text="(test)",
+                source=RequestSource.email,
+                requester_email="ava.reyes@suiteside.example",
+                requester_id="emp_001",
+                parsed_json={
+                    "resolved_account_id": "acct_0001",
+                    "resolved_event_id": "evt_0033",
+                    "tier": "lower_bowl",
+                    "quantity": 2,
+                },
+                status=RequestStatus.parsed,
+            )
+        )
+        session.commit()
+
+
+def _mint(path: Path, rid: str, action: ApprovalAction) -> str:
+    with session_factory(path)() as session:
+        token = mint_approval_token(
+            session,
+            request_id=rid,
+            action=action,
+            params={},
+            created_by="emp_004",
+            now=datetime.now(UTC),
+        ).token
+        session.commit()
+    return token
 
 
 def test_tool_lists_all_events(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -115,6 +161,43 @@ def test_list_pending_approvals_tool(tmp_path: Path, monkeypatch: pytest.MonkeyP
     pending = list_pending_approvals("emp_002")
     assert [p["request_id"] for p in pending] == ["req_0001"]
     assert isinstance(pending[0]["created_at"], str)  # serialized
+
+
+def test_write_tools_reserve_then_assign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "mcp.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    _seed_to(path)
+    _add_request(path, "req_mcp")
+
+    reserved = reserve_tickets(
+        "req_mcp", _mint(path, "req_mcp", ApprovalAction.reserve), approved_by="emp_004"
+    )
+    assert reserved["ok"] is True
+    assert len(reserved["seat_ids"]) == 2
+    assert "block_total_usd" in reserved
+
+    assigned = assign_guest(
+        "req_mcp",
+        _mint(path, "req_mcp", ApprovalAction.assign),
+        reserved["order_id"],
+        [{"name": "Dana Lee"}, {"name": "Sam Fox", "email": "sam@client.example"}],
+    )
+    assert assigned["ok"] is True
+    assert assigned["guests_assigned"] == 2
+    assert assigned["status"] == "assigned"
+
+
+def test_write_tool_refuses_without_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "mcp.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    _seed_to(path)
+    _add_request(path, "req_mcp2")
+
+    out = reserve_tickets("req_mcp2", "bogus-token")
+    assert out["ok"] is False
+    assert "token" in out["error"]
+    # nothing was ordered for the account (Acme Corp has no seeded orders)
+    assert lookup_order(account_name="Acme Corp") == []
 
 
 def test_tool_calls_are_logged_to_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

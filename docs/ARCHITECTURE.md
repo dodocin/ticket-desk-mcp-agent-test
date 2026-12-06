@@ -20,8 +20,8 @@ flowchart LR
     end
 
     api["FastAPI service<br/>/intake /rules /allocate<br/>🚧 planned"]
-    mcp["MCP server (stdio)<br/>5 read tools ✓<br/>+ 3 example prompts ✓"]
-    domain["domain/ + intake — pure Python<br/>events, inventory, intake ✓<br/>rules, approvals 🚧"]
+    mcp["MCP server (stdio)<br/>5 read + 2 write tools ✓<br/>+ 3 example prompts ✓"]
+    domain["domain/ + intake — pure Python<br/>events, inventory, intake ✓<br/>rules, approval tokens, writes ✓"]
     db[("SQLite<br/>12 tables ✓ · seeded ✓")]
 
     n8n --> api
@@ -46,24 +46,26 @@ only extracts and flags. Writes require a single-use approval token.
 ```mermaid
 flowchart TD
     A["Employee request<br/>(email / form) 🚧"] --> B["intake: parse + resolve ✓"]
-    B --> C{"rules: deterministic 🚧"}
-    C -->|auto_approve| D["mint approval token 🚧"]
+    B --> C{"rules: deterministic ✓"}
+    C -->|auto_approve| D["mint approval token ✓"]
     C -->|needs_approval| E["manager approves<br/>(Slack / fallback page) 🚧"]
     E --> D
     C -->|reject| X["rejected 🚧"]
-    D --> F["reserve_tickets → hold_seats ✓(ops)"]
-    F --> G["assign_guest → assign_seats ✓(ops)"]
+    D --> F["reserve_tickets → hold_seats ✓"]
+    F --> G["assign_guest → assign_seats ✓"]
     G --> H["notify requester (Mailpit) 🚧"]
     H --> Z["closed 🚧"]
 
     classDef built fill:#dcfce7,stroke:#16a34a,color:#14532d;
     classDef planned fill:#f1f5f9,stroke:#94a3b8,color:#475569,stroke-dasharray:5 3;
-    class B,F,G built;
-    class A,C,D,E,X,H,Z planned;
+    class B,C,D,F,G built;
+    class A,E,X,H,Z planned;
 ```
 
-> The seat-moving steps (`hold_seats` / `assign_seats`) already exist as domain ops; the write
-> **tools** that call them (and the token check that gates them) arrive in M3.
+> The rules engine, the single-use approval token, and the token-gated write tools
+> (`reserve_tickets` / `assign_guest`, which call `hold_seats` / `assign_seats` and append to
+> `audit_log`) are built and tested. What remains in M3 is the *wiring*: the manager-approval UX,
+> the orchestrator that strings these together, the FastAPI front door, and the notify step.
 
 ---
 
@@ -207,16 +209,20 @@ What exists today, and which MCP tool each backs.
 | `domain/accounts` | `get_account` | account summary by id / name | ✓ | `get_account` ✓ |
 | `domain/orders` | `lookup_order` | order status, seats, guests, approver | ✓ | `lookup_order` ✓ |
 | `domain/approvals` | `list_pending_approvals` | a manager's pending requests | ✓ | `list_pending_approvals` ✓ |
-| `domain/inventory` | `hold_seats` | available → held (+order), atomic | ✓ | `reserve_tickets` 🚧 |
-| `domain/inventory` | `assign_seats` | held → assigned, atomic | ✓ | `assign_guest` 🚧 |
+| `domain/inventory` | `hold_seats` | available → held (+order), atomic | ✓ | `reserve_tickets` ✓ |
+| `domain/inventory` | `assign_seats` | held → assigned, atomic | ✓ | `assign_guest` ✓ |
 | `domain/inventory` | `release_seats` | held → available (clear order), atomic | ✓ | (cancel / expiry) 🚧 |
 | `intake/extract` | `extract_request` | text → ExtractedRequest (structured output) + cost | ✓ | intake ✓ |
 | `intake/resolve` | `resolve_request` | difflib event/account match, ambiguities | ✓ | intake ✓ |
 | `intake/service` | `run_intake` | extract → resolve → persist, re-ask, run logging | ✓ | intake ✓ |
 | `metrics/eval` | `make eval` | score intake accuracy on the golden set | ✓ | CLI ✓ |
-| `domain/rules` | rules engine | deterministic decision + reasons | 🚧 | `POST /rules` 🚧 |
-| `domain` | `verify_approval_token` | single-use token check | 🚧 | write tools 🚧 |
+| `domain/rules` | `decide` / `evaluate_request` | deterministic decision + reasons[] | ✓ | orchestrator / `POST /rules` 🚧 |
+| `domain/approval_tokens` | `mint` / `verify` / `consume` | single-use token mint + check | ✓ | write tools ✓ |
+| `domain/writes` | `reserve_tickets` | token-gated hold + order + audit | ✓ | MCP `reserve_tickets` ✓ |
+| `domain/writes` | `assign_guests` | token-gated assign + guests + audit | ✓ | MCP `assign_guest` ✓ |
+| `domain/audit` | `record_audit` | append-only log of every mutation | ✓ | (all writes) ✓ |
 
 ---
 
-*Last updated: M2 complete — intake pipeline (extract → resolve → persist) + eval runner.*
+*Last updated: M3 guardrail — rules engine, single-use approval tokens, token-gated write tools +
+audit. Remaining M3: orchestrator, FastAPI, approval UX, n8n/Mailpit, scenarios.*

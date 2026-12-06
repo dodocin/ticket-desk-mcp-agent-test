@@ -1,8 +1,9 @@
 """The Ticket Desk MCP server (stdio).
 
 Thin adapter: each tool opens a session, calls a domain function, and returns JSON-serializable
-data. Business logic lives in ``ticketdesk.domain``, never here. M1 exposes read tools only;
-approval-gated write tools arrive in M3.
+data. Business logic lives in ``ticketdesk.domain``, never here. The read tools never commit; the
+two write tools (``reserve_tickets``, ``assign_guest``) require a single-use approval token and
+refuse — without mutating — when it is missing or invalid.
 """
 
 from __future__ import annotations
@@ -17,10 +18,14 @@ from ticketdesk.db.database import db_path, session_factory
 from ticketdesk.db.models import EventCategory, SeatTier
 from ticketdesk.domain.accounts import get_account as domain_get_account
 from ticketdesk.domain.allocation import check_allocation as domain_check_allocation
+from ticketdesk.domain.approval_tokens import ApprovalError
 from ticketdesk.domain.approvals import list_pending_approvals as domain_list_pending_approvals
 from ticketdesk.domain.events import EventSummary
 from ticketdesk.domain.events import list_events as domain_list_events
 from ticketdesk.domain.orders import lookup_order as domain_lookup_order
+from ticketdesk.domain.writes import WriteError
+from ticketdesk.domain.writes import assign_guests as domain_assign_guests
+from ticketdesk.domain.writes import reserve_tickets as domain_reserve_tickets
 from ticketdesk.metrics.runlog import mcp_run
 
 server = MCPServer(
@@ -172,6 +177,83 @@ def list_pending_approvals(manager_id: str) -> list[dict[str, Any]]:
             row["created_at"] = p.created_at.isoformat()
             result.append(row)
         return result
+
+
+# --- Write tools (approval-gated) ----------------------------------------------------------------
+# Each requires a single-use token minted by the approval path. Without a valid token they refuse
+# and change nothing, returning {"ok": false, "error": ...}. On success they commit and audit.
+
+
+@server.tool()
+def reserve_tickets(
+    request_id: str, token: str, approved_by: str | None = None
+) -> dict[str, Any]:
+    """Reserve (hold) the seats for an approved request. Requires a valid approval token.
+
+    Args:
+        request_id: the request being fulfilled, e.g. "req_0003".
+        token: the single-use approval token authorizing a reserve for this request. Minted by the
+            approval step (auto-approve or a manager's approval). Without a valid one this refuses.
+        approved_by: the approving manager's employee id, or omit for an auto-approved request.
+
+    What and how many to reserve is taken from the request's stored resolution (account, event,
+    tier, quantity), so it can't drift from what was approved. Returns the new order id, the seats
+    held, and the block's total face value — or {"ok": false, "error": ...} if it refuses.
+    """
+    with mcp_run("reserve_tickets"), session_factory(db_path())() as session:
+        try:
+            result = domain_reserve_tickets(
+                session,
+                request_id=request_id,
+                token=token,
+                approved_by=approved_by,
+                now=datetime.now(UTC),
+            )
+        except (ApprovalError, WriteError) as exc:
+            session.rollback()
+            return {"ok": False, "error": str(exc)}
+        session.commit()
+        data = asdict(result)
+        data["ok"] = True
+        data["block_total_usd"] = round(result.block_total_cents / 100, 2)
+        return data
+
+
+@server.tool()
+def assign_guest(
+    request_id: str, token: str, order_id: str, guests: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Assign a reserved order's held seats to named guests. Requires a valid approval token.
+
+    Args:
+        request_id: the request the order belongs to, e.g. "req_0003".
+        token: the single-use approval token authorizing an assign for this request.
+        order_id: the reserved order whose seats are being assigned, e.g. "ord_0001".
+        guests: the guests, each {"name": str, "email": optional str}, matched to seats in order.
+            There must not be more guests than held seats.
+
+    Returns the order id, the seats, and how many guests were assigned — or
+    {"ok": false, "error": ...} if it refuses.
+    """
+    with mcp_run("assign_guest"):
+        pairs = [(g["name"], g.get("email")) for g in guests]
+        with session_factory(db_path())() as session:
+            try:
+                result = domain_assign_guests(
+                    session,
+                    request_id=request_id,
+                    token=token,
+                    order_id=order_id,
+                    guests=pairs,
+                    now=datetime.now(UTC),
+                )
+            except (ApprovalError, WriteError) as exc:
+                session.rollback()
+                return {"ok": False, "error": str(exc)}
+            session.commit()
+            data = asdict(result)
+            data["ok"] = True
+            return data
 
 
 # --- Example prompts -----------------------------------------------------------------------------
