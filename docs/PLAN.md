@@ -98,8 +98,10 @@ Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the fron
       per rule, plus an integration test replaying all 17 grounded eval labels. Gates on structured
       state, not the model's flags; limits loaded from the `compliance_rules` table.
 - [ ] (C) FastAPI endpoints: `/intake`, `/rules`, `/allocate`, runs — thin adapters over domain.
-- [ ] (C) Python orchestrator (source of truth): trigger → intake → rules → branch
-      (auto-approve | manager approval) → allocate → notify (Mailpit) → close.
+- [x] (C) Python orchestrator (source of truth): `submit_request` (intake → rules → branch) +
+      `approve_request` / `reject_request` (manager resume). Auto-approve fulfills in one call;
+      needs-approval parks and writes nothing; reject is the hard stop; a manager cannot approve a
+      reject. Notify is an injected sink (Mailpit sender lands with n8n). 8 tests.
 - [ ] (C) Fallback approval page (minimal UI).
 - [ ] (C) n8n workflow calling the FastAPI endpoints; export `n8n/workflow.json` + setup steps.
 - [ ] (C) `evals/scenarios.yaml` (20 end-to-end, assert final DB state); Doruk reviews labels.

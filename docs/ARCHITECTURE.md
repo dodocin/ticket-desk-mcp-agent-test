@@ -62,10 +62,11 @@ flowchart TD
     class A,E,X,H,Z planned;
 ```
 
-> The rules engine, the single-use approval token, and the token-gated write tools
-> (`reserve_tickets` / `assign_guest`, which call `hold_seats` / `assign_seats` and append to
-> `audit_log`) are built and tested. What remains in M3 is the *wiring*: the manager-approval UX,
-> the orchestrator that strings these together, the FastAPI front door, and the notify step.
+> The rules engine, the single-use approval token, the token-gated write tools (`reserve_tickets` /
+> `assign_guest`, which call `hold_seats` / `assign_seats` and append to `audit_log`), and the
+> **Python orchestrator** that strings them together (`submit_request` / `approve_request` /
+> `reject_request`) are built and tested. What remains in M3 is the outward wiring: the FastAPI
+> front door, the manager-approval UX, the Mailpit notify sender, and the n8n showcase.
 
 ---
 
@@ -221,8 +222,10 @@ What exists today, and which MCP tool each backs.
 | `domain/writes` | `reserve_tickets` | token-gated hold + order + audit | ✓ | MCP `reserve_tickets` ✓ |
 | `domain/writes` | `assign_guests` | token-gated assign + guests + audit | ✓ | MCP `assign_guest` ✓ |
 | `domain/audit` | `record_audit` | append-only log of every mutation | ✓ | (all writes) ✓ |
+| `domain/orchestrator` | `submit_request` | intake → rules → branch → fulfill (the spine) | ✓ | FastAPI `/intake` / n8n 🚧 |
+| `domain/orchestrator` | `approve_request` / `reject_request` | manager resume of a parked request | ✓ | approval UX 🚧 |
 
 ---
 
-*Last updated: M3 guardrail — rules engine, single-use approval tokens, token-gated write tools +
-audit. Remaining M3: orchestrator, FastAPI, approval UX, n8n/Mailpit, scenarios.*
+*Last updated: M3 — guardrail (rules, approval tokens, token-gated writes + audit) and the Python
+orchestrator spine. Remaining M3: FastAPI, approval UX, n8n/Mailpit, scenarios.*
