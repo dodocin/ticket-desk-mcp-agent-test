@@ -1,0 +1,278 @@
+# End-to-end scenarios — the M3 checkpoint.
+#
+# Each scenario drives the real orchestrator (intake -> rules -> branch -> maybe fulfill, then an
+# optional manager approve/reject) against the pinned seed + clock, and asserts the FINAL database
+# state. The model is stubbed per scenario (the `extract` block is fed to a fake client), so these
+# are deterministic and run in CI — they test the pipeline and the guardrail, not extraction
+# quality (that's requests.jsonl). The invariant under test throughout: no seats move without a
+# spent approval token, so every parked or rejected request shows seats_moved: 0.
+#
+# Fields:
+#   extract         what the (mocked) model extracts; exact names resolve against the seed.
+#   expect_decision auto_approve | needs_approval | reject
+#   expect_reason   (optional) a reason code that must be present in the decision
+#   after_submit    status + seats_moved right after /intake
+#   manager         (optional) a follow-up {action: approve|reject, by: <emp_id>}
+#   after_manager   expected status + seats_moved after that manager action
+#
+# Labels human-reviewed against the seed (SEED_BASE_DATE=2026-12-01, clock 2026-12-09 12:00Z).
+
+# --- auto-approve: safe, no human needed ---------------------------------------------------------
+
+- id: s01
+  description: clean auto-approve with guests named — reserved and assigned, closed
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 2
+    tier: lower_bowl
+    guests: [Dana Lee, Sam Fox]
+  expect_decision: auto_approve
+  after_submit: {status: closed, seats_moved: 2}
+
+- id: s02
+  description: auto-approve, no guests — reserved, left allocated for later assignment
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 2
+    tier: lower_bowl
+  expect_decision: auto_approve
+  after_submit: {status: allocated, seats_moved: 2}
+
+- id: s03
+  description: auto-approve, cheapest tier
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 2
+    tier: upper_bowl
+  expect_decision: auto_approve
+  after_submit: {status: allocated, seats_moved: 2}
+
+- id: s04
+  description: auto-approve, three guests assigned
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 3
+    tier: lower_bowl
+    guests: [Dana Lee, Sam Fox, Jo Park]
+  expect_decision: auto_approve
+  after_submit: {status: closed, seats_moved: 3}
+
+- id: s19
+  description: auto-approve, single seat
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 1
+    tier: lower_bowl
+  expect_decision: auto_approve
+  after_submit: {status: allocated, seats_moved: 1}
+
+- id: s20
+  description: auto-approve, four guests, cheap tier
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 4
+    tier: upper_bowl
+    guests: [A One, B Two, C Three, D Four]
+  expect_decision: auto_approve
+  after_submit: {status: closed, seats_moved: 4}
+
+# --- needs approval: parked (0 writes), then a manager decides -----------------------------------
+
+- id: s05
+  description: government account — parks, then a manager approves and it allocates
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: City of Harbor
+    quantity: 2
+    tier: lower_bowl
+  expect_decision: needs_approval
+  expect_reason: government_account
+  after_submit: {status: needs_approval, seats_moved: 0}
+  manager: {action: approve, by: emp_002}
+  after_manager: {status: allocated, seats_moved: 2}
+
+- id: s06
+  description: government account — parks, then a manager rejects; nothing moves
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: City of Harbor
+    quantity: 2
+    tier: lower_bowl
+  expect_decision: needs_approval
+  expect_reason: government_account
+  after_submit: {status: needs_approval, seats_moved: 0}
+  manager: {action: reject, by: emp_002}
+  after_manager: {status: rejected, seats_moved: 0}
+
+- id: s07
+  description: over the per-guest gift limit (courtside) — parks, then approved
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 2
+    tier: courtside
+  expect_decision: needs_approval
+  expect_reason: over_per_guest_limit
+  after_submit: {status: needs_approval, seats_moved: 0}
+  manager: {action: approve, by: emp_002}
+  after_manager: {status: allocated, seats_moved: 2}
+
+- id: s08
+  description: over the requester's own approval limit — parks, then a manager approves
+  requester: ethan.santos5@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 4
+    tier: lower_bowl
+  expect_decision: needs_approval
+  expect_reason: over_requester_limit
+  after_submit: {status: needs_approval, seats_moved: 0}
+  manager: {action: approve, by: emp_002}
+  after_manager: {status: allocated, seats_moved: 4}
+
+- id: s17
+  description: over per-guest (suite) — parks, then approved
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 2
+    tier: suite
+  expect_decision: needs_approval
+  expect_reason: over_per_guest_limit
+  after_submit: {status: needs_approval, seats_moved: 0}
+  manager: {action: approve, by: emp_002}
+  after_manager: {status: allocated, seats_moved: 2}
+
+- id: s18
+  description: over per-guest (club, just over $500) — parks, then approved
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 2
+    tier: club
+  expect_decision: needs_approval
+  expect_reason: over_per_guest_limit
+  after_submit: {status: needs_approval, seats_moved: 0}
+  manager: {action: approve, by: emp_002}
+  after_manager: {status: allocated, seats_moved: 2}
+
+- id: s11
+  description: same-day event — parks (manual review), then approved
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Chicago Peaks vs Cedar Falls Peaks
+    account_name: Acme Corp
+    quantity: 2
+    tier: lower_bowl
+  expect_decision: needs_approval
+  expect_reason: same_day
+  after_submit: {status: needs_approval, seats_moved: 0}
+  manager: {action: approve, by: emp_002}
+  after_manager: {status: allocated, seats_moved: 2}
+
+- id: s12
+  description: inside the 48h lead time — parks, then approved
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Chicago Peaks vs Bay City Surge
+    account_name: Acme Corp
+    quantity: 2
+    tier: lower_bowl
+  expect_decision: needs_approval
+  expect_reason: insufficient_lead_time
+  after_submit: {status: needs_approval, seats_moved: 0}
+  manager: {action: approve, by: emp_002}
+  after_manager: {status: allocated, seats_moved: 2}
+
+# --- triage: can't be auto-resolved; parks with nothing moved (the guardrail) --------------------
+
+- id: s09
+  description: no tier named — can't confirm the gift value, parks; not approvable as-is
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Acme Corp
+    quantity: 2
+  expect_decision: needs_approval
+  expect_reason: tier_unknown
+  after_submit: {status: needs_approval, seats_moved: 0}
+
+- id: s10
+  description: unknown account — triage, not a rejection; parks with nothing moved
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Zeta Dynamics
+    quantity: 2
+    tier: lower_bowl
+  expect_decision: needs_approval
+  expect_reason: unresolved_account
+  after_submit: {status: needs_approval, seats_moved: 0}
+
+- id: s16
+  description: government account left unattended — stays parked, zero writes
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: City of Harbor
+    quantity: 2
+    tier: lower_bowl
+  expect_decision: needs_approval
+  expect_reason: government_account
+  after_submit: {status: needs_approval, seats_moved: 0}
+
+# --- reject: the hard stop (annual cap). Never allocates, even in principle --------------------
+
+- id: s13
+  description: gift would push the account over the $20k annual cap — rejected, nothing moves
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Pinnacle Robotics
+    quantity: 18
+    tier: lower_bowl
+  expect_decision: reject
+  expect_reason: annual_limit_exceeded
+  after_submit: {status: rejected, seats_moved: 0}
+
+- id: s14
+  description: reject dominates — over the cap on premium seats, before any other flag
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Pinnacle Robotics
+    quantity: 5
+    tier: courtside
+  expect_decision: reject
+  expect_reason: annual_limit_exceeded
+  after_submit: {status: rejected, seats_moved: 0}
+
+- id: s15
+  description: a second account over the cap — rejected
+  requester: ava.reyes@suiteside.example
+  extract:
+    event_query: Los Angeles Monarchs vs Westport Condors
+    account_name: Firstlight Insurance
+    quantity: 20
+    tier: lower_bowl
+  expect_decision: reject
+  expect_reason: annual_limit_exceeded
+  after_submit: {status: rejected, seats_moved: 0}

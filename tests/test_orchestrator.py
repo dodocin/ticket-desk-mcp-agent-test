@@ -206,6 +206,12 @@ def test_manager_reject_declines_and_writes_nothing(session: Session) -> None:
     ).all()
     assert len(audit) == 1
 
+    # The rejection must be persisted, not just returned.
+    session.expire_all()
+    persisted = session.get(Request, parked.request_id)
+    assert persisted is not None
+    assert persisted.status is RequestStatus.rejected
+
 
 # --- reject (the hard stop) -----------------------------------------------------------------------
 

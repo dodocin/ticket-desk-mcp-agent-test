@@ -13,7 +13,12 @@ draft candidate questions, but the labels are the human-owned ground truth.
 - `requests.jsonl` — intake extraction + resolution, with grounded `tier` and `decision` labels
   (the `decision` is M3 data; not scored until the rules engine exists). **17 cases** scored by
   `make eval`; see `NOTES.md` for the latest result.
-- (later) `scenarios.yaml` — end-to-end workflow assertions (M3).
+- `scenarios.yaml` — **20** end-to-end workflow assertions (M3). Each drives the real orchestrator
+  (intake → rules → branch → maybe fulfill, then an optional manager approve/reject) against the
+  pinned seed+clock with the model stubbed, and asserts the final DB state. Run deterministically in
+  CI via `tests/test_scenarios.py` (not `make eval`), so the M3 checkpoint guards every commit. The
+  invariant: every order is backed by a spent reserve token, and parked/rejected requests move zero
+  seats.
 
 ## Reproducible data for stable labels (resolved)
 

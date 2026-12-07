@@ -162,6 +162,7 @@ def reject_request(
                human_fixed=True)
     _notify(notifier, NotifyEvent("rejected", request_id, request.requester_email,
                                   reason or "declined by manager"))
+    session.commit()  # the manager's decision must persist, like approve and submit do
     return OrchestratorResult(request_id, RequestStatus.rejected, decision=None)
 
 

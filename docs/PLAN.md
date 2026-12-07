@@ -115,9 +115,15 @@ Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the fron
 - [~] (C/D) n8n workflow calling the FastAPI endpoints. Setup guide written (`n8n/README.md`, the
       click-by-click). **Doruk builds it in the n8n editor and exports `n8n/workflow.json`** (browser
       work Claude can't do headless), then Claude commits the export.
-- [ ] (C) `evals/scenarios.yaml` (20 end-to-end, assert final DB state); Doruk reviews labels.
+- [x] (C) `evals/scenarios.yaml` — 20 end-to-end scenarios driving the real orchestrator against
+      the pinned seed+clock (model stubbed), asserting final DB state. Run in CI
+      (`tests/test_scenarios.py`), not just `make eval`, so the checkpoint guards every commit.
+      Covers all three decision branches, both manager actions, triage (tier/account unknown), and
+      the token-backed guardrail. Caught a real bug: `reject_request` wasn't committing. **Doruk
+      reviews labels.**
 
-**Checkpoint:** 20 end-to-end scenarios pass; **zero writes without approval** where required.
+**Checkpoint: MET** — 20 end-to-end scenarios pass in CI; the invariant "every order is backed by a
+spent reserve token, and parked/rejected requests move zero seats" is asserted per scenario.
 
 ---
 

@@ -50,16 +50,16 @@ flowchart TD
     C -->|auto_approve| D["mint approval token ✓"]
     C -->|needs_approval| E["manager approves<br/>(fallback page ✓ / Slack 🚧)"]
     E --> D
-    C -->|reject| X["rejected 🚧"]
+    C -->|reject| X["rejected ✓"]
     D --> F["reserve_tickets → hold_seats ✓"]
     F --> G["assign_guest → assign_seats ✓"]
     G --> H["notify requester (Mailpit) ✓"]
-    H --> Z["closed 🚧"]
+    H --> Z["closed ✓"]
 
     classDef built fill:#dcfce7,stroke:#16a34a,color:#14532d;
     classDef planned fill:#f1f5f9,stroke:#94a3b8,color:#475569,stroke-dasharray:5 3;
-    class B,C,D,F,G,H built;
-    class A,E,X,Z planned;
+    class B,C,D,E,F,G,H,X,Z built;
+    class A planned;
 ```
 
 > The rules engine, the single-use approval token, the token-gated write tools (`reserve_tickets` /
@@ -231,6 +231,6 @@ What exists today, and which MCP tool each backs.
 
 ---
 
-*Last updated: M3 — guardrail (rules, approval tokens, token-gated writes + audit), the Python
-orchestrator spine, the FastAPI front door, the fallback approval page, and the Mailpit notify
-sender. Remaining M3: the hand-built n8n workflow (export) and end-to-end scenarios.*
+*Last updated: M3 essentially complete — guardrail (rules, approval tokens, token-gated writes +
+audit), the Python orchestrator, the FastAPI front door, the fallback approval page, the Mailpit
+notify sender, and 20 CI end-to-end scenarios. Remaining: the hand-built n8n workflow (export).*
