@@ -233,4 +233,5 @@ What exists today, and which MCP tool each backs.
 
 *Last updated: M3 essentially complete — guardrail (rules, approval tokens, token-gated writes +
 audit), the Python orchestrator, the FastAPI front door, the fallback approval page, the Mailpit
-notify sender, and 20 CI end-to-end scenarios. Remaining: the hand-built n8n workflow (export).*
+notify sender, and 20 CI end-to-end scenarios. The n8n no-code showcase is deferred (optional; guide
+in n8n/README.md). Next: M4 — metrics CLI, measured README numbers, demo.*

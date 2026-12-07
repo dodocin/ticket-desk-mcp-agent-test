@@ -112,9 +112,11 @@ Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the fron
 - [x] (C) Notify sender — best-effort Mailpit SMTP notifier (`ticketdesk/notify.py`), injected into
       the orchestrator via the API's `get_notifier`; requester emails on fulfil/reject, approvals
       inbox gets the approval-page link. stdlib only. 4 tests.
-- [~] (C/D) n8n workflow calling the FastAPI endpoints. Setup guide written (`n8n/README.md`, the
-      click-by-click). **Doruk builds it in the n8n editor and exports `n8n/workflow.json`** (browser
-      work Claude can't do headless), then Claude commits the export.
+- [deferred] (C/D) n8n workflow calling the FastAPI endpoints. The click-by-click setup guide is
+      written (`n8n/README.md`) and the stack runs (`make up`), but building + exporting the
+      `workflow.json` is **deferred** — it's an optional no-code showcase, and the architecture it
+      would demonstrate (one domain layer behind the HTTP endpoints) is already proven by the
+      FastAPI front door + orchestrator + the end-to-end scenarios. Can be built later from the guide.
 - [x] (C) `evals/scenarios.yaml` — 20 end-to-end scenarios driving the real orchestrator against
       the pinned seed+clock (model stubbed), asserting final DB state. Run in CI
       (`tests/test_scenarios.py`), not just `make eval`, so the checkpoint guards every commit.

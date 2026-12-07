@@ -19,8 +19,8 @@ token-gated write tools with an audit log (no seat moves without a valid token);
 orchestrator that strings them together (intake → rules → branch → allocate); and a FastAPI front
 door over it, with a fallback manager-approval page and Mailpit email notifications, and **20
 end-to-end scenarios** that drive the whole pipeline in CI and assert the final database state
-(incl. "no seats move without a spent approval token"). The one remaining M3 item is the hand-built
-n8n showcase workflow (see [`n8n/README.md`](n8n/README.md)). See
+(incl. "no seats move without a spent approval token"). The optional n8n no-code showcase is
+deferred — a click-by-click guide is in [`n8n/README.md`](n8n/README.md) if you want to build it. See
 [`docs/PLAN.md`](docs/PLAN.md) for the milestone plan, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 for diagrams, and [`CLAUDE.md`](CLAUDE.md) for design decisions.
 
