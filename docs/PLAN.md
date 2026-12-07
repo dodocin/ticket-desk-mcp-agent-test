@@ -109,7 +109,12 @@ Goal: the guardrail seam, then end-to-end flow. Token work is pulled to the fron
 - [x] (C) Fallback approval page (minimal UI) — server-rendered queue + per-request detail with
       Approve/Reject. Holds no logic: the buttons POST to the same `/approve`·`/reject` JSON
       endpoints (inline fetch), so there's one approval path. Simple acting-as identity. 4 tests.
-- [ ] (C) n8n workflow calling the FastAPI endpoints; export `n8n/workflow.json` + setup steps.
+- [x] (C) Notify sender — best-effort Mailpit SMTP notifier (`ticketdesk/notify.py`), injected into
+      the orchestrator via the API's `get_notifier`; requester emails on fulfil/reject, approvals
+      inbox gets the approval-page link. stdlib only. 4 tests.
+- [~] (C/D) n8n workflow calling the FastAPI endpoints. Setup guide written (`n8n/README.md`, the
+      click-by-click). **Doruk builds it in the n8n editor and exports `n8n/workflow.json`** (browser
+      work Claude can't do headless), then Claude commits the export.
 - [ ] (C) `evals/scenarios.yaml` (20 end-to-end, assert final DB state); Doruk reviews labels.
 
 **Checkpoint:** 20 end-to-end scenarios pass; **zero writes without approval** where required.

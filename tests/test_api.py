@@ -17,9 +17,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ticketdesk.api.app import create_app
-from ticketdesk.api.deps import get_client, get_db_path, get_now
+from ticketdesk.api.deps import get_client, get_db_path, get_notifier, get_now
 from ticketdesk.db.database import create_schema, session_factory
-from ticketdesk.db.models import SeatTier
+from ticketdesk.db.models import Request, RequestSource, RequestStatus, SeatTier
 from ticketdesk.db.seed import generate
 from ticketdesk.intake.schema import ExtractedRequest
 
@@ -59,9 +59,11 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     fake = _FakeClient()
     app = create_app()
     app.state.fake = fake  # let tests reconfigure the extraction
+    app.state.db_path = path  # let tests insert fixtures directly
     app.dependency_overrides[get_db_path] = lambda: path
     app.dependency_overrides[get_client] = lambda: fake
     app.dependency_overrides[get_now] = lambda: NOW
+    app.dependency_overrides[get_notifier] = lambda: None  # no SMTP in tests
     yield TestClient(app)
 
 
@@ -179,3 +181,35 @@ def test_approval_detail_hides_controls_when_not_parked(client: TestClient) -> N
 
 def test_approval_detail_404_for_unknown(client: TestClient) -> None:
     assert client.get("/approvals/req_nope").status_code == 404
+
+
+# --- approve error handling (regression: these must be clean 4xx, never a 500) --------------------
+
+
+def _add_parked(client: TestClient, rid: str, parsed: dict[str, Any]) -> None:
+    with session_factory(client.app.state.db_path)() as session:  # type: ignore[attr-defined]
+        session.add(
+            Request(
+                id=rid, raw_text="(x)", source=RequestSource.email,
+                requester_email="ava.reyes@suiteside.example", requester_id="emp_001",
+                parsed_json=parsed, status=RequestStatus.needs_approval,
+            )
+        )
+        session.commit()
+
+
+def test_approve_unresolved_request_refuses_cleanly(client: TestClient) -> None:
+    # Valid ticket shape but no resolved ids/tier -> can't allocate. Must be a clean refusal.
+    _add_parked(client, "req_unres", {"event_query": "the game", "quantity": 2})
+    resp = client.post("/requests/req_unres/approve", json={"approved_by": "emp_002"})
+    assert resp.status_code == 409
+    assert "resolved" in resp.json()["detail"].lower()
+    assert client.get("/requests/req_unres").json()["orders"] == []  # nothing allocated
+
+
+def test_approve_malformed_parsed_json_returns_422(client: TestClient) -> None:
+    # The shape the seeded sample requests use (account_id, no event_query) isn't a valid ticket.
+    _add_parked(client, "req_bad", {"quantity": 4, "account_id": "acct_0001"})
+    resp = client.post("/requests/req_bad/approve", json={"approved_by": "emp_002"})
+    assert resp.status_code == 422  # not a 500
+    assert "ticket" in resp.json()["detail"].lower()

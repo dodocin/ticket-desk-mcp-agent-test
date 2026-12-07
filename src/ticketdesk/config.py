@@ -23,6 +23,12 @@ class Config:
     prompt_version: str
     db_path: str
     seed_base_date: date  # events are seeded relative to this; pin it for reproducible evals
+    # Notification (Mailpit in the demo; no real mail is ever sent).
+    smtp_host: str
+    smtp_port: int
+    notify_from: str
+    approvals_inbox: str  # where a pending-approval email (with the link) is sent
+    approval_base_url: str  # base for the approval-page link in that email
 
 
 def load_config() -> Config:
@@ -34,4 +40,9 @@ def load_config() -> Config:
         prompt_version=os.environ.get("PROMPT_VERSION", "v0"),
         db_path=os.environ.get("DB_PATH", "ticketdesk.db"),
         seed_base_date=date.fromisoformat(raw_base) if raw_base else date.today(),
+        smtp_host=os.environ.get("SMTP_HOST", "localhost"),
+        smtp_port=int(os.environ.get("SMTP_PORT", "1025")),
+        notify_from=os.environ.get("NOTIFY_FROM", "ticketdesk@suiteside.example"),
+        approvals_inbox=os.environ.get("APPROVALS_INBOX", "approvals@suiteside.example"),
+        approval_base_url=os.environ.get("APPROVAL_BASE_URL", "http://localhost:8000"),
     )

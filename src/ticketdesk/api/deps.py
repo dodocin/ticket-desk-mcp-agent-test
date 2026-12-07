@@ -14,6 +14,8 @@ from typing import Annotated, Any
 from fastapi import Depends
 
 from ticketdesk.db.database import db_path
+from ticketdesk.domain.orchestrator import Notifier
+from ticketdesk.notify import mailpit_notifier
 
 
 def get_db_path() -> Path:
@@ -34,7 +36,13 @@ def get_now() -> datetime:
     return datetime.now(UTC)
 
 
+def get_notifier() -> Notifier | None:
+    """The notification sink. Defaults to Mailpit SMTP; overridden to ``None`` (silent) in tests."""
+    return mailpit_notifier()
+
+
 # Annotated form keeps the Depends() call out of the argument default (ruff B008).
 DbPath = Annotated[Path, Depends(get_db_path)]
 ModelClient = Annotated[Any, Depends(get_client)]
 Clock = Annotated[datetime, Depends(get_now)]
+NotifierDep = Annotated[Notifier | None, Depends(get_notifier)]

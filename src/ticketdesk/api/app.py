@@ -23,13 +23,14 @@ intake step builds a real Anthropic client itself.
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 
 from ticketdesk.api.approval_page import router as approval_router
-from ticketdesk.api.deps import Clock, DbPath, ModelClient
+from ticketdesk.api.deps import Clock, DbPath, ModelClient, NotifierDep
 from ticketdesk.db.database import session_factory
 from ticketdesk.db.models import Order, Request, RequestSource, Run
+from ticketdesk.domain.approval_tokens import ApprovalError
 from ticketdesk.domain.orchestrator import (
     OrchestratorError,
     OrchestratorResult,
@@ -38,7 +39,12 @@ from ticketdesk.domain.orchestrator import (
     submit_request,
 )
 from ticketdesk.domain.rules import Decision, evaluate_request
+from ticketdesk.domain.writes import WriteError
 from ticketdesk.intake.schema import TicketRequest
+
+# Domain errors that mean "the caller's request can't proceed" — surfaced as a clean 4xx, never a
+# 500. ValidationError covers a stored request whose parsed_json isn't a valid resolved ticket.
+_CONFLICT_ERRORS = (OrchestratorError, WriteError, ApprovalError)
 
 # --- request / response models -------------------------------------------------------------------
 
@@ -123,41 +129,56 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     @app.post("/intake", response_model=RequestOut)
-    def intake(body: IntakeBody, path: DbPath, client: ModelClient, now: Clock) -> RequestOut:
+    def intake(
+        body: IntakeBody, path: DbPath, client: ModelClient, now: Clock, notifier: NotifierDep
+    ) -> RequestOut:
         """Take in one request and run it through the orchestrator. Auto-approve fulfills now."""
         with session_factory(path)() as session:
-            result = submit_request(
-                session,
-                raw_text=body.raw_text,
-                requester_email=body.requester_email,
-                source=body.source,
-                now=now,
-                client=client,
-            )
+            try:
+                result = submit_request(
+                    session,
+                    raw_text=body.raw_text,
+                    requester_email=body.requester_email,
+                    source=body.source,
+                    now=now,
+                    client=client,
+                    notifier=notifier,
+                )
+            except _CONFLICT_ERRORS as exc:  # e.g. auto-approve but no inventory to allocate
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
         return _to_out(result)
 
     @app.post("/requests/{request_id}/approve", response_model=RequestOut)
-    def approve(request_id: str, body: ApproveBody, path: DbPath, now: Clock) -> RequestOut:
+    def approve(
+        request_id: str, body: ApproveBody, path: DbPath, now: Clock, notifier: NotifierDep
+    ) -> RequestOut:
         """A manager approves a parked request; the orchestrator allocates it."""
         with session_factory(path)() as session:
             try:
                 result = approve_request(
                     session, request_id=request_id, approved_by=body.approved_by, now=now,
+                    notifier=notifier,
                 )
-            except OrchestratorError as exc:
+            except _CONFLICT_ERRORS as exc:
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
+            except ValidationError as exc:
+                raise HTTPException(
+                    status_code=422, detail="request has no valid resolved ticket to allocate"
+                ) from exc
         return _to_out(result)
 
     @app.post("/requests/{request_id}/reject", response_model=RequestOut)
-    def reject(request_id: str, body: RejectBody, path: DbPath, now: Clock) -> RequestOut:
+    def reject(
+        request_id: str, body: RejectBody, path: DbPath, now: Clock, notifier: NotifierDep
+    ) -> RequestOut:
         """A manager declines a parked request. No seats move."""
         with session_factory(path)() as session:
             try:
                 result = reject_request(
                     session, request_id=request_id, rejected_by=body.rejected_by,
-                    reason=body.reason, now=now,
+                    reason=body.reason, now=now, notifier=notifier,
                 )
-            except OrchestratorError as exc:
+            except _CONFLICT_ERRORS as exc:
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
         return _to_out(result)
 

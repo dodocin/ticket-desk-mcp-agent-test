@@ -17,7 +17,8 @@ human had to step in.
 pipeline) and most of **M3** landed: a deterministic rules engine, single-use approval tokens, and
 token-gated write tools with an audit log (no seat moves without a valid token); the Python
 orchestrator that strings them together (intake → rules → branch → allocate); and a FastAPI front
-door over it, with a fallback manager-approval page. Remaining M3: n8n/Mailpit and end-to-end
+door over it, with a fallback manager-approval page and Mailpit email notifications. Remaining M3:
+the hand-built n8n showcase workflow (see [`n8n/README.md`](n8n/README.md)) and end-to-end
 scenarios. See
 [`docs/PLAN.md`](docs/PLAN.md) for the milestone plan, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 for diagrams, and [`CLAUDE.md`](CLAUDE.md) for design decisions.

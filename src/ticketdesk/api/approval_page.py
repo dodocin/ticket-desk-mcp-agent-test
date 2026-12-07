@@ -149,14 +149,20 @@ _CONTROLS = """
       const body = kind === 'approve'
         ? { approved_by: who }
         : { rejected_by: who, reason: document.getElementById('reason').value };
-      const resp = await fetch('/requests/__RID__/' + kind, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await resp.json();
-      out.textContent = resp.ok
-        ? 'Done — request is now ' + data.status + '.'
-        : 'Refused: ' + (data.detail || JSON.stringify(data));
+      out.textContent = 'Working…';
+      try {
+        const resp = await fetch('/requests/__RID__/' + kind, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        let data = {};
+        try { data = await resp.json(); } catch (e) { /* non-JSON error body */ }
+        out.textContent = resp.ok
+          ? 'Done — request is now ' + (data.status || 'updated') + '.'
+          : 'Refused (' + resp.status + '): ' + (data.detail || resp.statusText || 'error');
+      } catch (e) {
+        out.textContent = 'Error reaching the server: ' + e.message;
+      }
     }
   </script>
 """

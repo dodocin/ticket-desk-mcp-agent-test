@@ -53,13 +53,13 @@ flowchart TD
     C -->|reject| X["rejected 🚧"]
     D --> F["reserve_tickets → hold_seats ✓"]
     F --> G["assign_guest → assign_seats ✓"]
-    G --> H["notify requester (Mailpit) 🚧"]
+    G --> H["notify requester (Mailpit) ✓"]
     H --> Z["closed 🚧"]
 
     classDef built fill:#dcfce7,stroke:#16a34a,color:#14532d;
     classDef planned fill:#f1f5f9,stroke:#94a3b8,color:#475569,stroke-dasharray:5 3;
-    class B,C,D,F,G built;
-    class A,E,X,H,Z planned;
+    class B,C,D,F,G,H built;
+    class A,E,X,Z planned;
 ```
 
 > The rules engine, the single-use approval token, the token-gated write tools (`reserve_tickets` /
@@ -227,9 +227,10 @@ What exists today, and which MCP tool each backs.
 | `domain/orchestrator` | `approve_request` / `reject_request` | manager resume of a parked request | ✓ | FastAPI `POST /requests/{id}/approve`·`/reject` ✓ |
 | `api/app` | `create_app` | FastAPI front door — thin adapters over the orchestrator | ✓ | `make api` ✓ |
 | `api/approval_page` | `router` | fallback manager UI — queue + Approve/Reject over the JSON API | ✓ | `GET /approvals` ✓ |
+| `notify` | `mailpit_notifier` | best-effort SMTP notifier (Mailpit); injected into the orchestrator | ✓ | API `get_notifier` ✓ |
 
 ---
 
 *Last updated: M3 — guardrail (rules, approval tokens, token-gated writes + audit), the Python
-orchestrator spine, the FastAPI front door, and the fallback approval page. Remaining M3: the
-Mailpit notify sender and the n8n showcase, then end-to-end scenarios.*
+orchestrator spine, the FastAPI front door, the fallback approval page, and the Mailpit notify
+sender. Remaining M3: the hand-built n8n workflow (export) and end-to-end scenarios.*
