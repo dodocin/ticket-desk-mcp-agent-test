@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket Desk Agent — Architecture</title>
+<style>
+  :root {
+    --bg: #fbfcfe; --panel: #ffffff; --ink: #1e293b; --muted: #64748b; --line: #e2e8f0;
+    --accent: #2563eb; --built: #16a34a; --built-bg: #dcfce7; --plan: #94a3b8; --plan-bg: #f1f5f9;
+    --reject: #dc2626; --warn: #d97706; --shadow: 0 1px 3px rgba(15,23,42,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220; --panel: #111a2e; --ink: #e6edf7; --muted: #93a4bd; --line: #243049;
+      --accent: #60a5fa; --built: #4ade80; --built-bg: #10331f; --plan: #64748b; --plan-bg: #18223a;
+      --reject: #f87171; --warn: #fbbf24; --shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink); line-height: 1.55;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  header h1 { font-size: 1.7rem; margin: 0 0 .3rem; letter-spacing: -.01em; }
+  header p { color: var(--muted); margin: 0 0 .4rem; max-width: 70ch; }
+  .tag { display: inline-block; font-size: .72rem; font-weight: 600; padding: .1rem .5rem;
+    border-radius: 999px; background: var(--plan-bg); color: var(--muted); }
+  h2 { font-size: 1.05rem; margin: 2.4rem 0 .9rem; letter-spacing: .02em;
+    text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .82rem; color: var(--muted);
+    margin-top: .5rem; }
+  .legend span { display: inline-flex; align-items: center; gap: .4rem; }
+  .dot { width: .7rem; height: .7rem; border-radius: 3px; display: inline-block; }
+  .dot.b { background: var(--built-bg); border: 1.5px solid var(--built); }
+  .dot.p { background: var(--plan-bg); border: 1.5px dashed var(--plan); }
+
+  /* system map */
+  .map { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center;
+    gap: .6rem; }
+  @media (max-width: 760px) { .map { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); } }
+  .col { display: flex; flex-direction: column; gap: .6rem; }
+  .node { background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px;
+    padding: .7rem .85rem; box-shadow: var(--shadow); }
+  .node .t { font-weight: 650; font-size: .92rem; }
+  .node .s { font-size: .78rem; color: var(--muted); }
+  .node.built { border-color: var(--built); background: var(--built-bg); }
+  .node.planned { border-style: dashed; border-color: var(--plan); background: var(--plan-bg);
+    color: var(--muted); }
+  .arrow { color: var(--muted); text-align: center; font-size: 1.3rem; }
+  .domain { background: var(--panel); border: 2px solid var(--accent); border-radius: 12px;
+    padding: .8rem .9rem; box-shadow: var(--shadow); }
+  .domain .t { font-weight: 700; color: var(--accent); }
+  .domain ul { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .8rem; color: var(--muted); }
+
+  /* lifecycle */
+  .flow { display: flex; flex-wrap: wrap; gap: .5rem; align-items: stretch; }
+  .stage { flex: 1 1 120px; min-width: 120px; text-align: left; cursor: pointer; font: inherit;
+    background: var(--panel); border: 1.5px solid var(--line); border-radius: 11px; padding: .7rem;
+    color: var(--ink); transition: transform .08s, border-color .12s, box-shadow .12s; }
+  .stage:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .stage.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .stage .k { font-size: .7rem; color: var(--muted); font-weight: 600; }
+  .stage .n { font-weight: 650; font-size: .9rem; margin-top: .15rem; }
+  .stage.built { border-left: 4px solid var(--built); }
+  .stage.planned { border-left: 4px dashed var(--plan); }
+  .stage.reject { border-left: 4px solid var(--reject); }
+  .detail { margin-top: .9rem; background: var(--panel); border: 1.5px solid var(--line);
+    border-radius: 12px; padding: 1rem 1.15rem; box-shadow: var(--shadow); min-height: 84px; }
+  .detail h3 { margin: 0 0 .35rem; font-size: 1rem; }
+  .detail p { margin: 0; color: var(--muted); font-size: .9rem; }
+  .detail code { background: var(--plan-bg); padding: .05rem .35rem; border-radius: 5px;
+    font-size: .82em; }
+
+  /* metrics */
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; }
+  .metric { background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px;
+    padding: .9rem 1rem; box-shadow: var(--shadow); }
+  .metric .v { font-size: 1.5rem; font-weight: 750; letter-spacing: -.02em; }
+  .metric .l { font-size: .78rem; color: var(--muted); margin-top: .15rem; }
+  .metric.good .v { color: var(--built); }
+  footer { margin-top: 2.5rem; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line);
+    padding-top: 1rem; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ticket Desk Agent — Architecture</h1>
+    <p>Trustworthy, measured AI triage for internal corporate-entertainment ticket requests.
+       Plain-language request in; structured, rule-checked, approval-gated allocation out — every run
+       logged with cost, latency, and whether a human had to step in.</p>
+    <p><span class="tag">Fictional company: Suiteside Hospitality · all data synthetic</span></p>
+    <div class="legend">
+      <span><span class="dot b"></span> built &amp; tested</span>
+      <span><span class="dot p"></span> planned / deferred</span>
+      <span>Click a lifecycle stage below for detail.</span>
+    </div>
+  </header>
+
+  <h2>One domain layer, two front doors</h2>
+  <div class="map">
+    <div class="col">
+      <div class="node planned"><div class="t">n8n workflow</div><div class="s">no-code showcase · deferred</div></div>
+      <div class="node built"><div class="t">Claude via MCP</div><div class="s">5 read + 2 write tools ✓</div></div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="col">
+      <div class="node built"><div class="t">FastAPI service</div><div class="s">/intake · /rules · approve · reject ✓</div></div>
+      <div class="node built"><div class="t">MCP server (stdio)</div><div class="s">narrow typed tools ✓</div></div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="col">
+      <div class="domain">
+        <div class="t">domain/ — pure Python ✓</div>
+        <ul>
+          <li>intake (extract + resolve)</li>
+          <li>rules engine (deterministic)</li>
+          <li>approval tokens (single-use)</li>
+          <li>writes (token-gated) + audit</li>
+          <li>orchestrator</li>
+        </ul>
+      </div>
+      <div class="node built" style="margin-top:.6rem"><div class="t">SQLite</div><div class="s">12 tables · seeded ✓</div></div>
+    </div>
+  </div>
+  <p style="color:var(--muted);font-size:.85rem;margin-top:.8rem">
+    Business logic lives once, in <code>domain/</code>. The FastAPI service and the MCP server are
+    thin adapters — the n8n path and the Claude path converge on the same functions. Compliance
+    decisions are deterministic code; the model only extracts and flags.</p>
+
+  <h2>Request lifecycle</h2>
+  <div class="flow" id="flow"></div>
+  <div class="detail" id="detail"></div>
+
+  <h2>Measured</h2>
+  <div class="metrics">
+    <div class="metric good"><div class="v">100%</div><div class="l">intake field accuracy (51/51, 17-case golden set)</div></div>
+    <div class="metric good"><div class="v">100%</div><div class="l">seat-tier extraction accuracy</div></div>
+    <div class="metric good"><div class="v">100%</div><div class="l">blocking-ambiguity recall</div></div>
+    <div class="metric"><div class="v" style="color:var(--warn)">100%</div><div class="l">model false-flag rate → why the gate reads structured state, not the model's flags</div></div>
+    <div class="metric good"><div class="v">20/20</div><div class="l">end-to-end scenarios pass in CI (final DB state asserted)</div></div>
+    <div class="metric"><div class="v">≈$0.0002</div><div class="l">model cost per request (claude-haiku-5-5)</div></div>
+  </div>
+
+  <footer>
+    The guardrail, as an invariant the CI suite proves: <strong>no seats move without a spent,
+    single-use approval token</strong>; parked or rejected requests move zero seats. ·
+    Generated for the project README; see <code>docs/ARCHITECTURE.md</code> for the source diagrams.
+  </footer>
+</div>
+
+<script>
+  const STAGES = [
+    { key: "1 · in", n: "Request", cls: "planned",
+      d: "<h3>Employee request</h3><p>Plain language in, by email or form (the n8n trigger is deferred; today you drive it via <code>POST /intake</code> or Claude). Example: <em>“2 lower-bowl seats for Acme at Friday’s game, closing their renewal.”</em></p>" },
+    { key: "2 · intake", n: "Parse + resolve", cls: "built",
+      d: "<h3>Intake — <code>extract → resolve</code></h3><p>The model extracts fields into a typed schema (it can’t emit IDs); deterministic code then resolves the account and event against the DB, fills IDs, and records unresolved gaps. Validated, with a re-ask loop; every call logged to <code>runs</code>.</p>" },
+    { key: "3 · rules", n: "Decide", cls: "built",
+      d: "<h3>Rules engine — deterministic</h3><p>Pure Python over the <em>resolved</em> facts returns <code>auto_approve</code> / <code>needs_approval</code> / <code>reject</code> with machine-readable reasons. It gates on structured state, never the model’s free-text flags (measured 100% false-flag rate). Limits are loaded from the <code>compliance_rules</code> table.</p>" },
+    { key: "4a · auto", n: "Auto-approve", cls: "built",
+      d: "<h3>Auto-approve → mint a token</h3><p>Safe requests (event + account + quantity resolved, tier known, under the per-guest and requester limits, under the annual cap, not government, &gt;48h out) mint a single-use approval token programmatically — the same token kind a manager’s approval mints.</p>" },
+    { key: "4b · human", n: "Manager approves", cls: "built",
+      d: "<h3>Needs approval → a human decides</h3><p>Risky-but-waivable cases park. A manager approves via the fallback page (✓) — Slack send-and-wait is the planned n8n path — which mints the token. The orchestrator re-checks the rules and <strong>refuses to fulfil a reject</strong>: the annual cap can’t be waived, even by a human.</p>" },
+    { key: "4c · stop", n: "Reject", cls: "reject",
+      d: "<h3>Reject — the one hard stop</h3><p>If the gift would push the account over its $20k annual cap, the request is rejected and nothing is allocated. This is the single non-waivable decision; everything else that isn’t auto-approved is triage, not a rejection.</p>" },
+    { key: "5 · reserve", n: "Reserve seats", cls: "built",
+      d: "<h3><code>reserve_tickets</code> → hold_seats</h3><p>The only code that moves seats verifies the token <em>first</em>, reads what to reserve from the approved request (so it can’t drift), holds seats through the all-or-nothing state machine, writes an audit row, and spends the token only once the write succeeds.</p>" },
+    { key: "6 · assign", n: "Assign guests", cls: "built",
+      d: "<h3><code>assign_guest</code> → assign_seats</h3><p>Held seats are assigned to named guests (token-gated, audited). Reserve leaves the request <code>allocated</code>; assigning guests closes it.</p>" },
+    { key: "7 · notify", n: "Notify", cls: "built",
+      d: "<h3>Notify (Mailpit)</h3><p>The requester is emailed on fulfilment or rejection; a pending-approval email carries the approval-page link. Best-effort — a down mailbox never breaks the pipeline. No real mail is ever sent.</p>" },
+    { key: "8 · close", n: "Closed", cls: "built",
+      d: "<h3>Closed — and measured</h3><p>Every step is in <code>runs</code> (model, tokens, cost, latency, human-fixed) and every mutation in the append-only <code>audit_log</code>. <code>make metrics</code> turns that into the numbers above.</p>" },
+  ];
+  const flow = document.getElementById("flow");
+  const detail = document.getElementById("detail");
+  function select(i) {
+    [...flow.children].forEach((c, j) => c.classList.toggle("sel", j === i));
+    detail.innerHTML = STAGES[i].d;
+  }
+  STAGES.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.className = "stage " + s.cls;
+    b.innerHTML = `<div class="k">${s.key}</div><div class="n">${s.n}</div>`;
+    b.onclick = () => select(i);
+    flow.appendChild(b);
+  });
+  select(1);
+</script>
+</body>
+</html>

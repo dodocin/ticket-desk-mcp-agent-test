@@ -134,7 +134,9 @@ spent reserve token, and parked/rejected requests move zero seats" is asserted p
 - [x] (C) A **living architecture diagram** — `docs/ARCHITECTURE.md`, Mermaid (renders on GitHub):
       system context, request lifecycle, seat state machine, data-model ERD, and domain-function
       map, marked built vs planned. Update it as components land.
-- [ ] (C) A **polished/interactive version at M4** for the demo (HTML artifact).
+- [x] (C) A **polished/interactive version** — `docs/architecture.html`, a self-contained page
+      (no external deps, light/dark) with a clickable request lifecycle, the two-front-doors map, and
+      the measured numbers. Linked from the README.
 - [ ] (C, optional) A **basic end-user web frontend** (a simple ticket-desk screen) — a nice-to-have
       in M4, explicitly **not** the portfolio centerpiece (the conversational + Slack UX is). Build
       only if time allows after the measured deliverables.

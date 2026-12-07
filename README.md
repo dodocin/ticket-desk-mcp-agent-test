@@ -49,7 +49,8 @@ ambiguity. Writes require a single-use, DB-backed approval token.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full diagrams — system context, request
 lifecycle, seat state machine, data model (ERD), and the domain-function map (what's built vs
-planned).
+planned). For an **interactive** version (clickable lifecycle + measured numbers), open
+[`docs/architecture.html`](docs/architecture.html) in a browser.
 
 ## Quick start
 
