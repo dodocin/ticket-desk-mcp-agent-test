@@ -35,6 +35,7 @@ from ticketdesk.db.models import (
     Venue,
 )
 from ticketdesk.domain.inventory import assign_seats, find_block, hold_seats
+from ticketdesk.intake.schema import TicketRequest
 
 SEED = 42
 NUM_EVENTS = 40
@@ -218,23 +219,57 @@ def _email(session: Session, employee_id: str) -> str:
     return emp.email if emp else "unknown@suiteside.example"
 
 
+def _resolved_parsed(
+    session: Session,
+    *,
+    event_id: str,
+    account_id: str,
+    quantity: int,
+    tier: SeatTier,
+    reason: str | None = None,
+    guests: tuple[str, ...] = (),
+) -> dict[str, object]:
+    """Build a valid, fully-resolved ``TicketRequest`` dict — the same shape intake persists.
+
+    Built through the model (not a hand-written dict) so the seed can never drift from the schema
+    again, and so seeded requests can actually flow through the real approve path.
+    """
+    event = session.get(Event, event_id)
+    account = session.get(Account, account_id)
+    return TicketRequest(
+        event_query=event.name if event else event_id,
+        resolved_event_id=event_id,
+        account_name=account.name if account else None,
+        resolved_account_id=account_id,
+        quantity=quantity,
+        tier=tier,
+        business_reason=reason,
+        guest_names=list(guests),
+    ).model_dump()
+
+
 def _sample_activity(session: Session) -> dict[str, int]:
     """A little in-flight and historical activity so the order/approval read tools have data.
 
     Deterministic (fixed ids). Two requests awaiting approval, one reserved order, one fully
     assigned order with guests. Uses the inventory ops to move the seats, exercising that code.
+    The parsed_json is a real resolved ticket, so a manager can approve a seeded request end to end.
     """
     # Two requests awaiting a manager's approval (no order yet).
     pending = [
-        ("req_0001", "emp_005", "acct_0001", "evt_0001", 4, "Need 4 for Acme's renewal dinner."),
-        ("req_0002", "emp_006", "acct_0002", "evt_0002", 2, "2 seats for the Globex QBR, please."),
+        ("req_0001", "emp_005", "acct_0001", "evt_0001", 4, SeatTier.lower_bowl,
+         "Need 4 for Acme's renewal dinner."),
+        ("req_0002", "emp_006", "acct_0002", "evt_0002", 2, SeatTier.lower_bowl,
+         "2 seats for the Globex QBR, please."),
     ]
-    for rid, emp, acct, evt, qty, text in pending:
+    for rid, emp, acct, evt, qty, tier, text in pending:
         session.add(
             Request(
                 id=rid, raw_text=text, source=RequestSource.email,
                 requester_email=_email(session, emp), requester_id=emp,
-                parsed_json={"quantity": qty, "account_id": acct, "resolved_event_id": evt},
+                parsed_json=_resolved_parsed(
+                    session, event_id=evt, account_id=acct, quantity=qty, tier=tier, reason=text
+                ),
                 status=RequestStatus.needs_approval,
             )
         )
@@ -245,7 +280,10 @@ def _sample_activity(session: Session) -> dict[str, int]:
             id="req_0003", raw_text="4 lower-bowl for Initech client night.",
             source=RequestSource.form, requester_email=_email(session, "emp_007"),
             requester_id="emp_007",
-            parsed_json={"quantity": 4, "account_id": "acct_0003", "resolved_event_id": "evt_0003"},
+            parsed_json=_resolved_parsed(
+                session, event_id="evt_0003", account_id="acct_0003", quantity=4,
+                tier=SeatTier.lower_bowl, reason="Initech client night",
+            ),
             status=RequestStatus.allocated,
         )
     )
@@ -265,7 +303,11 @@ def _sample_activity(session: Session) -> dict[str, int]:
             id="req_0004", raw_text="2 club seats for Contoso, auto-approved.",
             source=RequestSource.email, requester_email=_email(session, "emp_008"),
             requester_id="emp_008",
-            parsed_json={"quantity": 2, "account_id": "acct_0004", "resolved_event_id": "evt_0004"},
+            parsed_json=_resolved_parsed(
+                session, event_id="evt_0004", account_id="acct_0004", quantity=2,
+                tier=SeatTier.club, reason="Contoso client night",
+                guests=("Jordan Blake", "Taylor Reed"),
+            ),
             status=RequestStatus.closed,
         )
     )

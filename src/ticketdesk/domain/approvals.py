@@ -42,7 +42,7 @@ def list_pending_approvals(session: Session, manager_id: str) -> list[PendingApp
     pending: list[PendingApproval] = []
     for req in session.scalars(stmt):
         requester = session.get(Employee, req.requester_id) if req.requester_id else None
-        account_id = _parsed_field(req.parsed_json, "account_id")
+        account_id = _parsed_field(req.parsed_json, "resolved_account_id")
         event_id = _parsed_field(req.parsed_json, "resolved_event_id")
         account = session.get(Account, account_id) if account_id else None
         event = session.get(Event, event_id) if event_id else None
