@@ -143,11 +143,13 @@ spent reserve token, and parked/rejected requests move zero seats" is asserted p
 
 Goal: a stranger can clone, `make up`, and run the demo from the README.
 
-- [ ] (C) `metrics` CLI: requests processed, auto-approve rate, extraction accuracy (from evals),
-      human-fixed rate, cost/request, p50/p95 latency.
+- [x] (C) `metrics` CLI (`make metrics`): requests processed, auto-approve + human-in-the-loop rate,
+      model cost/request, intake p50/p95 latency (from the DB) + latest golden-set accuracy (from
+      evals/results). 4 tests.
 - [ ] (C) README: architecture diagram, measured numbers, how to run, limitations, and a "where this
       would connect" note (Salesforce / Concur / voice / real venues — not built).
-- [ ] (C) 60-second demo script.
+- [x] (C) 60-second demo script — `docs/DEMO.md`: a deterministic no-model spine (seeded approval →
+      manager approve → metrics) plus natural-language opener; every command verified to run.
 - [ ] (C) Size up the eval sets toward the full targets (30 requests / 10 questions / 20 scenarios).
 
 **Checkpoint:** stranger clone → `make up` → demo runs from the README.

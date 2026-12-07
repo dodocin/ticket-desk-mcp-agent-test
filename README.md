@@ -58,7 +58,12 @@ uv sync           # install
 make test         # lint + types + tests (model mocked)
 make seed         # build the synthetic DB
 make up           # start the n8n + Mailpit showcase stack
+make api          # run the FastAPI service on :8000
+make metrics      # print measured operational + eval numbers
 ```
+
+A **60-second walkthrough** (plain-English request → triage → manager approval → the hard stop →
+measured) is in [`docs/DEMO.md`](docs/DEMO.md).
 
 ## Use the MCP server
 
