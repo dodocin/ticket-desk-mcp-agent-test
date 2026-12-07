@@ -13,23 +13,27 @@ human had to step in.
 
 ## Status
 
-🚧 Work in progress — **M0–M2 complete** (skeleton, MCP read tools + conversational UI, intake
-pipeline) and most of **M3** landed: a deterministic rules engine, single-use approval tokens, and
-token-gated write tools with an audit log (no seat moves without a valid token); the Python
-orchestrator that strings them together (intake → rules → branch → allocate); and a FastAPI front
-door over it, with a fallback manager-approval page and Mailpit email notifications, and **20
-end-to-end scenarios** that drive the whole pipeline in CI and assert the final database state
-(incl. "no seats move without a spent approval token"). The optional n8n no-code showcase is
-deferred — a click-by-click guide is in [`n8n/README.md`](n8n/README.md) if you want to build it. See
+🚧 Work in progress — **M0–M3 complete** (the optional n8n no-code showcase deferred; a click-by-click
+guide is in [`n8n/README.md`](n8n/README.md)), **M4 (measure + demo) in progress.** Built and tested:
+the intake pipeline, a deterministic rules engine, single-use approval tokens and token-gated write
+tools with an audit log, the Python orchestrator that strings them together (intake → rules → branch
+→ allocate → notify → close), a FastAPI front door and MCP server over the one domain layer, a
+fallback manager-approval page, and Mailpit email notifications. See
 [`docs/PLAN.md`](docs/PLAN.md) for the milestone plan, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 for diagrams, and [`CLAUDE.md`](CLAUDE.md) for design decisions.
 
-**Measured so far:** on a 17-case golden set (`claude-haiku-5-5`, ~$0.003/run) — intake field
-accuracy **100% (51/51)**, seat-tier extraction **100%**, and blocking-ambiguity recall **100%**.
-The model's false-flag rate is **100%** (it flags every request, even clean ones), which is why the
-compliance gate reads structured state, not the model's free-text flags — see
-[`evals/NOTES.md`](evals/NOTES.md). More numbers land as components do; only measured values appear
-here.
+**Measured.** Only measured values appear here; `make metrics` prints live operational stats
+(auto-approve rate, cost/request, intake latency p50/p95) from the `runs`/`orders` tables.
+
+- **Intake extraction** — on a 17-case human-labeled golden set (`claude-haiku-5-5`): field accuracy
+  **100% (51/51)**, seat-tier extraction **100%**, blocking-ambiguity recall **100%**. Cost
+  **≈ $0.0002 per request** (≈ $0.0034 for the whole 17-case run).
+- **Why rules live in code** — the model's false-flag rate is **100%** (it flags every request, clean
+  ones included), so the compliance gate reads *structured resolution state*, not the model's
+  free-text flags. See [`evals/NOTES.md`](evals/NOTES.md).
+- **Guardrail** — **20/20 end-to-end scenarios** pass in CI ([`evals/scenarios.yaml`](evals/scenarios.yaml)),
+  driving the real orchestrator and asserting final DB state, including the invariant *every order is
+  backed by a spent approval token; parked or rejected requests move zero seats.*
 
 ## Architecture (one domain layer, two front doors)
 
@@ -59,7 +63,9 @@ make up           # start the n8n + Mailpit showcase stack
 ## Use the MCP server
 
 The server exposes five read tools (`list_events`, `check_allocation`, `get_account`,
-`lookup_order`, `list_pending_approvals`) plus a few example prompts. Seed the DB first (`make seed`).
+`lookup_order`, `list_pending_approvals`) and two token-gated write tools (`reserve_tickets`,
+`assign_guest` — they refuse without a valid approval token), plus a few example prompts. Seed the
+DB first (`make seed`).
 
 **Inspect the tools directly (no LLM):**
 
