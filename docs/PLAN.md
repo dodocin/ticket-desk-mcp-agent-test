@@ -68,15 +68,16 @@ Goal: free text → validated structured request, measured.
 - [x] (C) Run logging on every step (tokens, cost, latency, outcome) via `record_run`.
 - [x] (C) Model fully mocked in tests; deterministic fixtures.
 - [x] (C) Eval scoring rubric fixed in `evals/README` (exact for IDs/quantity; ambiguity recall).
-- [x] (C) `evals/requests.jsonl` — 17-case grounded slice across all categories, with `tier` and
-      seed-grounded `decision` labels; eval runner (`make eval`) seeds a pinned DB + clock, runs
-      intake, scores extraction/resolution + diagnostics. **Doruk reviews labels.**
+- [x] (C) `evals/requests.jsonl` — grounded slice across all categories (started at 17, grown to 30
+      in M4), with `tier` and seed-grounded `decision` labels; eval runner (`make eval`) seeds a
+      pinned DB + clock, runs intake, scores extraction/resolution + diagnostics. **Doruk reviews
+      labels.**
 
-**Checkpoint: MET — field accuracy 100% (51/51), tier accuracy 100%, blocking-ambiguity recall
-100%, ~$0.0034** (17 cases, haiku). The model's false-flag rate is 100% (flags every request):
-written up in `evals/NOTES.md`, and the reason the M3 auto-approve gate reads structured state, not
-free-text flags. The grounded `decision` labels (auto_approve / needs_approval / reject) are the M3
-rules-engine contract, scored once that engine exists.
+**Checkpoint: MET — on the golden set (now 30 cases, haiku): field accuracy 100% (90/90), tier
+accuracy 100%, blocking-ambiguity recall 100%, ~$0.0060 total (~$0.0002/request).** The model's
+false-flag rate is 100% (flags every request): written up in `evals/NOTES.md`, and the reason the M3
+auto-approve gate reads structured state, not free-text flags. The grounded `decision` labels are
+now verified against the rules engine in CI (`tests/test_rules.py`).
 
 ---
 
@@ -152,7 +153,9 @@ Goal: a stranger can clone, `make up`, and run the demo from the README.
       would connect" note (Salesforce / Concur / voice / real venues — not built).
 - [x] (C) 60-second demo script — `docs/DEMO.md`: a deterministic no-model spine (seeded approval →
       manager approve → metrics) plus natural-language opener; every command verified to run.
-- [ ] (C) Size up the eval sets toward the full targets (30 requests / 10 questions / 20 scenarios).
+- [x] (C) Size up the eval sets to the full targets: **30 requests** (90/90 fields, 100% on the
+      latest `make eval`), **10 MCP questions**, **20 scenarios**. New request cases grounded against
+      the seed (decision + resolution verified deterministically before the real-model run).
 
 **Checkpoint:** stranger clone → `make up` → demo runs from the README.
 

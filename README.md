@@ -25,9 +25,9 @@ for diagrams, and [`CLAUDE.md`](CLAUDE.md) for design decisions.
 **Measured.** Only measured values appear here; `make metrics` prints live operational stats
 (auto-approve rate, cost/request, intake latency p50/p95) from the `runs`/`orders` tables.
 
-- **Intake extraction** — on a 17-case human-labeled golden set (`claude-haiku-5-5`): field accuracy
-  **100% (51/51)**, seat-tier extraction **100%**, blocking-ambiguity recall **100%**. Cost
-  **≈ $0.0002 per request** (≈ $0.0034 for the whole 17-case run).
+- **Intake extraction** — on a 30-case human-labeled golden set (`claude-haiku-5-5`): field accuracy
+  **100% (90/90)**, seat-tier extraction **100%**, blocking-ambiguity recall **100%**. Cost
+  **≈ $0.0002 per request** (≈ $0.0060 for the whole 30-case run).
 - **Why rules live in code** — the model's false-flag rate is **100%** (it flags every request, clean
   ones included), so the compliance gate reads *structured resolution state*, not the model's
   free-text flags. See [`evals/NOTES.md`](evals/NOTES.md).
@@ -105,10 +105,11 @@ claude mcp add ticketdesk \
 ## Evals
 
 Golden question/answer sets live in [`evals/`](evals/) — see [`evals/README.md`](evals/README.md).
-`evals/requests.jsonl` holds 17 intake cases with grounded `tier` and `decision` labels; `make eval`
-runs them through the real model and scores extraction + resolution (decisions are scored once the
-M3 rules engine lands). `evals/mcp_questions.jsonl` holds 10 staff questions across the five tools
-for a separate tools-in-the-loop harness. Human-reviewed labels throughout.
+`evals/requests.jsonl` holds 30 intake cases with grounded `tier` and `decision` labels; `make eval`
+runs them through the real model and scores extraction + resolution, and the `decision` labels are
+verified against the rules engine in CI (`tests/test_rules.py`). `evals/scenarios.yaml` holds 20
+end-to-end scenarios (also CI). `evals/mcp_questions.jsonl` holds 10 staff questions across the five
+read tools for a separate tools-in-the-loop harness. Human-reviewed labels throughout.
 
 ## Where this would connect (not built)
 

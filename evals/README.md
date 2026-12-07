@@ -11,8 +11,8 @@ draft candidate questions, but the labels are the human-owned ground truth.
   (M1 Step 6). Each line: `question`, the `expects_tool` + `expects_args` the model should produce,
   and an `expected` description of a correct answer. `status` tracks review.
 - `requests.jsonl` — intake extraction + resolution, with grounded `tier` and `decision` labels
-  (the `decision` is M3 data; not scored until the rules engine exists). **17 cases** scored by
-  `make eval`; see `NOTES.md` for the latest result.
+  (the `decision` labels are verified against the rules engine in CI, `tests/test_rules.py`).
+  **30 cases** scored by `make eval`; see `NOTES.md` for the latest result.
 - `scenarios.yaml` — **20** end-to-end workflow assertions (M3). Each drives the real orchestrator
   (intake → rules → branch → maybe fulfill, then an optional manager approve/reject) against the
   pinned seed+clock with the model stubbed, and asserts the final DB state. Run deterministically in

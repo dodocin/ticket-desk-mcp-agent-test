@@ -2,11 +2,11 @@
 
 ## Intake (M2) — grounded run
 
-Set: `requests.jsonl`, **17 cases** (seeded `SEED_BASE_DATE=2026-12-01`, clock pinned to midday on
+Set: `requests.jsonl`, **30 cases** (seeded `SEED_BASE_DATE=2026-12-01`, clock pinned to midday on
 the 9th so the same-day and <48h lead-time events are live). Model: `claude-haiku-5-5`.
 
-**Result: field accuracy 100% (51/51), tier accuracy 100% (13/13), blocking-ambiguity recall 100%
-(4/4), false-flag rate 100% (13/13), cost ~$0.0034.**
+**Result: field accuracy 100% (90/90), tier accuracy 100% (28/28), blocking-ambiguity recall 100%
+(6/6), false-flag rate 100% (24/24), cost ~$0.0060 (~$0.0002/request).**
 
 ### What the set now exercises
 
@@ -50,5 +50,7 @@ not a gated metric.)
 
 ### Scope note
 
-17 cases, up from the first 12. Grows toward ~30 in M4 across the same categories. The MCP-question
-eval (running Claude *with* the tools) is a separate harness, added after the intake runner.
+30 cases, grown from 17 → 30 in M4 across the same categories (the 13 new cases grounded against the
+seed, with decision + resolution verified deterministically before the real-model run). The
+MCP-question eval (running Claude *with* the tools) is a separate harness, added after the intake
+runner.
